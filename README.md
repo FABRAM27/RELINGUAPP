@@ -1,6 +1,8 @@
 # Relinguapp v0.0.1
 
-Relinguapp is an unpublished web prototype for studying lessons produced under the Universal Language Curriculum Deliverable Standard. It reads educational packages from the repository, validates them during preparation, and generates a static catalogue and lesson files. The browser loads lessons individually and requests audio on demand.
+Relinguapp is a web prototype for studying lessons produced under the Universal Language Curriculum Deliverable Standard. It reads educational packages from the repository, validates them during preparation, and generates a static catalogue and lesson files. The browser loads lessons individually and requests audio on demand.
+
+[Open Relinguapp on GitHub Pages](https://fabram27.github.io/RELINGUAPP/)
 
 ## Develop and verify
 
@@ -26,7 +28,7 @@ On the home page, open **Norwegian**, then **Entering an interaction** under **P
 1. Obtain a reviewed, complete ULC package. Place it in `lessons/<languageTag>/`, for example `lessons/nb/nb-PRE_A1_U01_L02.zip`. The package name, language directory and JSON metadata must agree.
 2. Run `npm run content:validate`. A running development server waits for local copies to settle, rebuilds the catalogue and reloads the browser on success. Run `npm run content:build` and refresh for a manual check.
 3. Open the course, confirm the lesson appears in its curriculum position, and check its activities and resources. Commit and submit the educational files for repository review.
-4. Check **Validate and build** in GitHub Actions. Download the **relinguapp-static** artifact to inspect that build, or pull the accepted changes into your checkout and repeat the local startup. The running development server watches its filesystem. Pull remote changes before expecting them in a live preview.
+4. Check **Validate and build** in GitHub Actions. Pull requests run the checks. Successful builds on `main` publish `dist/` to GitHub Pages and run a Chromium check against the live site. You can also download the **relinguapp-static** artifact or pull the accepted changes into a local checkout. The running development server watches its filesystem. Pull remote changes before expecting them in a live preview.
 
 Supported sources are a standalone `<moduleId>.json` for modules without companion files, a `<moduleId>.zip`, or an extracted directory named `<moduleId>/` with `<moduleId>.json` at its root. Keep companion files at their paths relative to the module JSON. Use one active representation per module. Keep fixtures, editor files and archived editions outside the active source directories.
 
@@ -54,4 +56,4 @@ The misplaced ZIP at `lessons/nb-PRE_A1_U01_L01.zip` on commit `003559d` was two
 
 ## Prototype scope
 
-The app uses in-memory study interactions. Learner accounts, progress records, content editing, automatic evaluation of speech or signing, and public hosting are deferred. The app routes available modules from the generated catalogue. Educational production reviews remain responsible for pedagogy and linguistic accuracy. The static build can be hosted later through a separately authorized deployment workflow.
+The app uses in-memory study interactions. Learner accounts, progress records, content editing, and automatic evaluation of speech or signing are deferred. The app routes available modules from the generated catalogue. Educational production reviews remain responsible for pedagogy and linguistic accuracy.

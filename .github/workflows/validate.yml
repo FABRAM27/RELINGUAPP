@@ -16,6 +16,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.release.outputs.id }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,6 +53,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - run: npm run build
+      - id: release
+        run: node -p "'id=' + require('./dist/content/catalogue.json').releaseId" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: dist/
       - uses: actions/upload-artifact@v4
         with:
           name: relinguapp-static
@@ -63,3 +71,46 @@ jobs:
           path: .relinguapp/accepted.json
           include-hidden-files: true
           if-no-files-found: error
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    outputs:
+      site: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Deploy validated site to GitHub Pages
+        id: publish
+        uses: actions/deploy-pages@v4
+
+  verify-live:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Open the published site and check lesson playback
+        env:
+          SITE_URL: ${{ needs.deploy.outputs.site }}
+          RELEASE_ID: ${{ needs.build.outputs.release_id }}
+        run: |
+          for attempt in 1 2 3; do
+            if node tests/pages-smoke.mjs "$SITE_URL" "$RELEASE_ID"; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          exit 1

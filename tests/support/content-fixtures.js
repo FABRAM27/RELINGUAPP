@@ -4,10 +4,18 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { after, before } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import yazl from 'yazl';
 import { buildContent } from '../../scripts/content/index.js';
 import { loadPackage } from '../../scripts/content/source.js';
+
+const inheritedLedger = process.env.RELINGUAPP_LEDGER;
+if (inheritedLedger !== undefined) {
+  // Fixture publications use ledgers in their own temporary repositories.
+  before(() => { delete process.env.RELINGUAPP_LEDGER; });
+  after(() => { process.env.RELINGUAPP_LEDGER = inheritedLedger; });
+}
 
 export const repository = fileURLToPath(new URL('../../', import.meta.url));
 export const initialId = 'nb-PRE_A1_U01_L01';
