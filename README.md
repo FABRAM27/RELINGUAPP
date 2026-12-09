@@ -1,1 +1,57 @@
-# RELINGUAPP
+# Relinguapp v0.0.1
+
+Relinguapp is an unpublished web prototype for studying lessons produced under the Universal Language Curriculum Deliverable Standard. It reads educational packages from the repository, validates them during preparation, and generates a static catalogue and lesson files. The browser loads lessons individually and requests audio on demand.
+
+## Develop and verify
+
+Use Node.js 24 (Node 22.12+ on the 22 series also works) and npm. The stack is Vite, JavaScript ES modules, HTML and CSS. Ajv validates Draft 2020-12, yauzl reads ZIPs, and Playwright verifies browser behavior.
+
+| Command | Purpose |
+| --- | --- |
+| `npm ci` | Install dependencies from the lockfile. |
+| `npm run dev` | Prepare lessons and start the development server on port 3000. |
+| `npm run content:validate` | Check the lesson sources without publishing. |
+| `npm run content:build` | Validate all lesson sources and activate the generated catalogue. |
+| `npm run content:verify` | Check the integrity of the generated publication. |
+| `npm test` | Run the content and browser tests. Install Chromium via `npx playwright install chromium` if needed. |
+| `npm run build` | Prepare lesson content, build the static site in `dist/`, and verify its publication. |
+| `npm run preview` | Serve a completed build on port 4173. |
+
+Run the commands from the repository root. On a local machine, open port 3000 during development or port 4173 for a built preview. In Codex Cloud, use an authenticated HTTP preview for the corresponding port when configured. A new checkout includes the source lesson and schema.
+
+On the home page, open **Norwegian**, then **Entering an interaction** under **Pre-A1 · First communicative actions**. The course details specify Bokmål. Browse the five instructional sections and use the audio controls in the relevant examples and practice tasks. The revision number on the lesson page identifies the displayed edition.
+
+## Update educational content
+
+1. Obtain a reviewed, complete ULC package. Place it in `lessons/<languageTag>/`, for example `lessons/nb/nb-PRE_A1_U01_L02.zip`. The package name, language directory and JSON metadata must agree.
+2. Run `npm run content:validate`. A running development server waits for local copies to settle, rebuilds the catalogue and reloads the browser on success. Run `npm run content:build` and refresh for a manual check.
+3. Open the course, confirm the lesson appears in its curriculum position, and check its activities and resources. Commit and submit the educational files for repository review.
+4. Check **Validate and build** in GitHub Actions. Download the **relinguapp-static** artifact to inspect that build, or pull the accepted changes into your checkout and repeat the local startup. The running development server watches its filesystem. Pull remote changes before expecting them in a live preview.
+
+Supported sources are a standalone `<moduleId>.json` for modules without companion files, a `<moduleId>.zip`, or an extracted directory named `<moduleId>/` with `<moduleId>.json` at its root. Keep companion files at their paths relative to the module JSON. Use one active representation per module. Keep fixtures, editor files and archived editions outside the active source directories.
+
+To **replace** a lesson, keep its permanent module ID and provide a higher revision with its updated revision history. Replace the current representation and remove any superseded representation. The lesson route stays stable. Confirm the displayed revision and the updated resources after the build.
+
+To **remove** a lesson, remove its active source and rebuild. Review prerequisite relationships and remove dependent supplements when their parent is removed. The updated course and direct navigation reflect the removal.
+
+On a validation failure, read the package path and diagnostic in the terminal or workflow log. Correct the reported field, filename, reference, revision or asset, then rerun validation. Failed candidates leave the prior generated publication available if one exists. A fresh project with no valid publication can display an informative unavailable state. Original source packages and normative schemas should be reviewed independently of publication checks.
+
+Packages are limited to 2,048 entries, a 128 MiB ZIP, 128 MiB per companion file, 16 MiB for the module JSON, 256 MiB total decompressed data, and a per-entry compression ratio of 512 for entries over 8 MiB. For a reviewed package that needs a higher limit, set `RELINGUAPP_CONTENT_LIMITS` to a JSON object such as `{"maxEntries":3072}` in the build environment. The programmatic API also accepts `limits`. Media checks validate file signatures and WAV frame extents. Test newly supplied media in the browser for actual decoder compatibility. External media depends on its source provider at playback time.
+
+### Publication history
+
+The tracked `publication-ledger.json` seeds the accepted baseline for fresh checkouts. Local successful builds retain revision and content fingerprints in `.relinguapp/accepted.json`, including identities removed from the current catalogue. GitHub Actions uses the ledger from the latest successful default-branch workflow when its artifact is available. Use `npm run content:accept` from a reviewed publication to refresh the tracked baseline for long-term recovery, especially before Actions artifact expiry. Include the ledger update in review. Generated files and local state belong outside Git.
+
+## Repository layout and initial lesson
+
+- `lessons/` holds original educational packages.
+- `schemas/` holds the normative schema. The v1.0.0 file is the JSON between the Appendix A schema markers in *Universal Language Curriculum — Deliverable Standard v1*. It is byte-identical to the schema in the supplied lesson ZIP.
+- `scripts/content/` contains discovery, archive checks, semantic checks, revision tracking and staged publication.
+- `src/` contains the catalogue-driven interface and educational renderers.
+- `tests/` covers publication and browser behavior. Generated lesson files live under `public/content/` and the static application builds to `dist/`.
+
+The misplaced ZIP at `lessons/nb-PRE_A1_U01_L01.zip` on commit `003559d` was two bytes. The supplied authentic ZIP matches the original from `5055f41` and the Cloud recovery copy. It now lives at `lessons/nb/nb-PRE_A1_U01_L01.zip` with SHA-256 `3bae16c36b4cf34f752e17720f3a44248fead9704c578d130ac2b1458fc45c70`. The bundle includes *Entering an interaction*, revision 1, with 60 canonical entries, five expressions and 98 companion WAV files. Their paths match the lesson manifest. Regular builds use the checked-in package directly.
+
+## Prototype scope
+
+The app uses in-memory study interactions. Learner accounts, progress records, content editing, automatic evaluation of speech or signing, and public hosting are deferred. The app routes available modules from the generated catalogue. Educational production reviews remain responsible for pedagogy and linguistic accuracy. The static build can be hosted later through a separately authorized deployment workflow.

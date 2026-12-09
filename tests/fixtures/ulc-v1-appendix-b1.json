@@ -1,0 +1,388 @@
+{
+  "meta": {
+    "schemaVersion": "1.0.0",
+    "outlineVersion": "ULC-OUTLINE-1.0",
+    "levelDesignVersion": "ULC-PRE_A1-1.0",
+    "languageTag": "en",
+    "languageName": "English",
+    "standardVariety": "Standard written English labels in a technical fixture",
+    "modality": "spoken",
+    "courseId": "ULC-en",
+    "moduleId": "en-PRE_A1_U01_L01_SUP001",
+    "universalModuleId": "PRE_A1_U01_L01",
+    "moduleType": "supplement",
+    "level": "PRE_A1",
+    "unitId": "PRE_A1_U01",
+    "parentModuleId": "en-PRE_A1_U01_L01",
+    "originalTitle": "Entering an interaction",
+    "revision": 1,
+    "createdOn": "2026-12-05",
+    "status": "unvalidated",
+    "sources": [
+      {
+        "id": "src-0001",
+        "role": "master",
+        "title": "Universal Language Curriculum — Master Guidelines",
+        "edition": "unversioned",
+        "locator": "Sections 11–12 in the copy accompanying v1."
+      },
+      {
+        "id": "src-0002",
+        "role": "outline",
+        "title": "Universal Language Curriculum Outline",
+        "edition": "ULC-OUTLINE-1.0",
+        "locator": "Sections 1.3 and 8.1"
+      },
+      {
+        "id": "src-0003",
+        "role": "level",
+        "title": "Complete Pre-A1 Level Design",
+        "edition": "ULC-PRE_A1-1.0",
+        "locator": "Section 5.1, Lesson 1"
+      },
+      {
+        "id": "src-0004",
+        "role": "standard",
+        "title": "Universal Language Curriculum Deliverable Standard",
+        "edition": "v1",
+        "locator": "Appendix B1"
+      }
+    ],
+    "history": [
+      {
+        "revision": 1,
+        "date": "2026-12-05",
+        "reason": "Create a serialization fixture.",
+        "affected": ["en-PRE_A1_U01_L01_SUP001"],
+        "consequences": "No course or learner register update."
+      }
+    ]
+  },
+  "alignment": {
+    "purpose": "Demonstrate the file structure.",
+    "objectives": [{"id":"o-0001","statement":"Identify the starting marker."}],
+    "prerequisites": ["PRE_A1_U01_L01"],
+    "outcomes": ["Read the start and end positions."],
+    "requirements": [
+      {
+        "id": "req-0001",
+        "kind": "application",
+        "sourceId": "src-0004",
+        "locator": "Appendix B1",
+        "specification": {"lang":"en","value":"Demonstrate a selectable table."},
+        "itemIds": [],
+        "blockIds": ["b-0002","b-0008"],
+        "questionIds": ["q-0001"]
+      }
+    ],
+    "expectedWordIds": [],
+    "expectedExpressionIds": []
+  },
+  "inventory": {
+    "words": [],
+    "expressions": [],
+    "forms": [],
+    "reviewed": [],
+    "developments": [],
+    "support": [],
+    "priorCoreCount": 60,
+    "priorExpressionCount": 5,
+    "cumulativeCoreCount": 60,
+    "cumulativeExpressionCount": 5
+  },
+  "examples": [
+    {
+      "id": "ex-0001",
+      "target": {"lang":"en","value":"The marker moves from A to B."},
+      "english": "The marker moves from A to B.",
+      "context": "Caption for the diagram.",
+      "itemIds": [],
+      "resourceIds": []
+    }
+  ],
+  "sections": [
+    {
+      "id": "sec-0001",
+      "role": "supplement",
+      "title": "Reading the marker fixture",
+      "blockIds": ["b-0001","b-0002","b-0003","b-0004","b-0005","b-0006","b-0007","b-0008"]
+    }
+  ],
+  "blocks": [
+    {
+      "id": "b-0001",
+      "type": "text",
+      "componentVersion": "1.0.0",
+      "subject": "overview",
+      "purpose": "Explain the technical fixture.",
+      "language": "en",
+      "itemIds": [],
+      "objectiveIds": ["o-0001"],
+      "required": true,
+      "dependsOn": [],
+      "accessText": "A marker moves from A to B.",
+      "completion": "Follow the stated instruction once.",
+      "data": {"markdown":{"lang":"en","value":"**Marker fixture.** The marker begins at A and ends at B."}}
+    },
+    {
+      "id": "b-0002",
+      "type": "table",
+      "componentVersion": "1.0.0",
+      "subject": "comparison",
+      "purpose": "Label the two positions.",
+      "language": "en",
+      "itemIds": [],
+      "objectiveIds": ["o-0001"],
+      "required": true,
+      "dependsOn": [],
+      "accessText": "Start column A. End column B.",
+      "completion": "Follow the stated instruction once.",
+      "data": {
+        "headers": [{"lang":"en","value":"Start"},{"lang":"en","value":"End"}],
+        "rows": [[{"lang":"en","value":"A"},{"lang":"en","value":"B"}]]
+      }
+    },
+    {
+      "id": "b-0003",
+      "type": "diagram",
+      "componentVersion": "1.0.0",
+      "subject": "illustration",
+      "purpose": "Represent direction.",
+      "language": "en",
+      "itemIds": [],
+      "objectiveIds": ["o-0001"],
+      "required": true,
+      "dependsOn": [],
+      "accessText": "Directed relation from A to B.",
+      "completion": "Follow the stated instruction once.",
+      "data": {
+        "nodes": [{"id":"n-0001","label":{"lang":"en","value":"A"}},{"id":"n-0002","label":{"lang":"en","value":"B"}}],
+        "edges": [{"from":"n-0001","to":"n-0002","relation":"moves to"}]
+      }
+    },
+    {
+      "id": "b-0004",
+      "type": "media",
+      "componentVersion": "1.0.0",
+      "subject": "scenario",
+      "purpose": "Present an available stimulus.",
+      "language": "en",
+      "itemIds": [],
+      "objectiveIds": ["o-0001"],
+      "required": true,
+      "dependsOn": [],
+      "accessText": "Read the inline scenario describing both markers.",
+      "completion": "Follow the stated instruction once.",
+      "data": {"resourceIds":["r-0001"]}
+    },
+    {
+      "id": "b-0005",
+      "type": "examples",
+      "componentVersion": "1.0.0",
+      "subject": "example",
+      "purpose": "Display the caption.",
+      "language": "en",
+      "itemIds": [],
+      "objectiveIds": ["o-0001"],
+      "required": true,
+      "dependsOn": [],
+      "accessText": "Read the marker caption.",
+      "completion": "Follow the stated instruction once.",
+      "data": {"exampleIds":["ex-0001"]}
+    },
+    {
+      "id": "b-0006",
+      "type": "disclosure",
+      "componentVersion": "1.0.0",
+      "subject": "definition",
+      "purpose": "Define the control label.",
+      "language": "en",
+      "itemIds": [],
+      "objectiveIds": ["o-0001"],
+      "required": true,
+      "dependsOn": [],
+      "accessText": "Open the definition; close it again if desired.",
+      "completion": "Follow the stated instruction once.",
+      "data": {
+        "label": {"lang":"en","value":"What is a marker?"},
+        "content": {"lang":"en","value":"Here a marker is a labeled position."},
+        "initial": "collapsed",
+        "trigger": "onRequest",
+        "reversible": true
+      }
+    },
+    {
+      "id": "b-0007",
+      "type": "flashcards",
+      "componentVersion": "1.0.0",
+      "subject": "supplement",
+      "purpose": "Demonstrate concealed retrieval.",
+      "language": "en",
+      "itemIds": [],
+      "objectiveIds": ["o-0001"],
+      "required": true,
+      "dependsOn": [],
+      "accessText": "Read the cue and attempt recall before revealing.",
+      "completion": "Follow the stated instruction once.",
+      "data": {
+        "cards": [
+          {
+            "id": "fc-0001",
+            "front": {"lang":"en","value":"Recall the first marker."},
+            "back": {"lang":"en","value":"A"},
+            "explanation": "The movement begins at A.",
+            "itemIds": []
+          }
+        ],
+        "initial": "front",
+        "reveal": "afterAttempt",
+        "retry": "unlimited"
+      }
+    },
+    {
+      "id": "b-0008",
+      "type": "activity",
+      "componentVersion": "1.0.0",
+      "subject": "assessment",
+      "purpose": "Select a table cell and explain the direction.",
+      "language": "en",
+      "itemIds": [],
+      "objectiveIds": ["o-0001"],
+      "required": true,
+      "dependsOn": [],
+      "accessText": "Select a cell, then attempt your own description.",
+      "completion": "Follow the stated instruction once.",
+      "data": {"activityIds":["a-0001","a-0002"]}
+    }
+  ],
+  "studySets": [],
+  "activities": [
+    {
+      "id": "a-0001",
+      "kind": "tableSelect",
+      "input": "one",
+      "evaluation": "automatic",
+      "skills": ["comprehension"],
+      "instructions": "Select the starting cell in the labeled table.",
+      "required": true,
+      "objectiveIds": ["o-0001"],
+      "resourceIds": [],
+      "requiresObservation": false,
+      "policy": {
+        "initial": "answersHidden",
+        "reveal": "afterAttempt",
+        "retry": "unlimited",
+        "scoring": "exact",
+        "completion": "Submit a selection and read the feedback."
+      },
+      "questions": [
+        {
+          "id": "q-0001",
+          "prompt": {"lang":"en","value":"Which cell gives the start?"},
+          "action": "Select one cell.",
+          "choices": [
+            {"id":"c-0001","label":{"lang":"en","value":"A"},"anchor":{"blockId":"b-0002","row":1,"column":1}},
+            {"id":"c-0002","label":{"lang":"en","value":"B"},"anchor":{"blockId":"b-0002","row":1,"column":2}}
+          ],
+          "hints": ["Read the headings."],
+          "model": {"lang":"en","value":"A"},
+          "alternatives": [],
+          "solution": {"kind":"one","keys":["c-0001"]},
+          "feedback": {
+            "success": "A appears under Start.",
+            "revisit": "Check which heading denotes the beginning.",
+            "variation": "Only the Start cell answers this question."
+          },
+          "itemIds": [],
+          "resourceIds": [],
+          "points": 1
+        }
+      ]
+    },
+    {
+      "id": "a-0002",
+      "kind": "selfCheck",
+      "input": "reflection",
+      "evaluation": "self",
+      "skills": ["selfAssessment"],
+      "instructions": "Describe the direction and compare it with the rubric.",
+      "required": false,
+      "objectiveIds": ["o-0001"],
+      "resourceIds": [],
+      "requiresObservation": false,
+      "policy": {
+        "initial": "answersHidden",
+        "reveal": "afterAttempt",
+        "retry": "unlimited",
+        "scoring": "self",
+        "completion": "Attempt a description and compare it with the model."
+      },
+      "questions": [
+        {
+          "id": "q-0002",
+          "prompt": {"lang":"en","value":"In which direction does the marker move?"},
+          "action": "Form a description before revealing the model.",
+          "choices": [],
+          "hints": [],
+          "model": {"lang":"en","value":"It moves from A to B."},
+          "alternatives": [{"lang":"en","value":"A is the start and B is the end."}],
+          "solution": {"kind":"rubric","rubricIds":["rub-0001"]},
+          "feedback": {
+            "success": "Both endpoints are in order.",
+            "revisit": "Trace the arrow from the start.",
+            "variation": "Equivalent wording is acceptable."
+          },
+          "itemIds": [],
+          "resourceIds": [],
+          "points": 1
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "id": "r-0001",
+      "type": "scenario",
+      "delivery": "inline",
+      "format": "text/plain",
+      "inlineText": {"lang":"en","value":"A marker travels from card A to card B."},
+      "language": "en",
+      "purpose": "Supply a fully available stimulus.",
+      "caption": "Two marker cards.",
+      "accessibility": "The plain text contains the entire scenario.",
+      "attribution": "Original illustration in this standard.",
+      "availability": "available"
+    }
+  ],
+  "coverage": [],
+  "assessment": {
+    "objectiveIds": ["o-0001"],
+    "activityIds": ["a-0001","a-0002"],
+    "rubrics": [
+      {
+        "id": "rub-0001",
+        "dimension": "Direction",
+        "bands": [
+          {"score":0,"descriptor":"One endpoint is missing or the order is reversed."},
+          {"score":1,"descriptor":"The description identifies A as start and B as end."}
+        ],
+        "evidence": "Self-comparison of a description with the labeled route.",
+        "unobserved": "notAssessed"
+      }
+    ],
+    "conditions": ["The labeled table is available."],
+    "criteria": [
+      {
+        "description": "Select the starting position. Optional reflection is scored separately on a 0–1 scale.",
+        "activityIds": ["a-0001"],
+        "rubricIds": [],
+        "minimumCorrect": 1,
+        "outOf": 1
+      }
+    ],
+    "remediation": ["Read both column headings and try again."],
+    "review": [],
+    "limitations": ["Self-rating supplies no independent proficiency evidence."]
+  },
+  "limitations": ["Technical fixture only. Educational release has not been validated."]
+}

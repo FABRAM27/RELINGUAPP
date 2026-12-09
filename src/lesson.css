@@ -1,0 +1,297 @@
+.lesson-sections {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.lesson-section > h2 {
+  margin-block: 3px 20px;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  letter-spacing: -.035em;
+  line-height: 1.18;
+}
+
+.lesson-section + .lesson-section { margin-block-start: 50px; }
+
+.lesson-block {
+  margin-block-end: 16px;
+  padding: clamp(16px, 3vw, 27px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.lesson-block > h3 {
+  margin-block-end: 12px;
+  font-size: 1.14rem;
+  letter-spacing: -.018em;
+  line-height: 1.32;
+}
+
+.lesson-note {
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.lesson-note, .lesson-prose p { margin-block-end: .75em; }
+
+.lesson-block p:last-child, .lesson-prose > :last-child, .lesson-list:last-child {
+  margin-block-end: 0;
+}
+
+.lesson-prose { line-height: 1.66; }
+.lesson-prose :is(ul, ol), .lesson-list { padding-inline-start: 1.5em; }
+.lesson-prose blockquote {
+  margin-inline: 0;
+  padding-inline-start: 1rem;
+  border-inline-start: 3px solid var(--line);
+}
+
+.lesson-table-scroll {
+  max-inline-size: 100%;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.lesson-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: .93rem;
+}
+
+.lesson-table th, .lesson-table td {
+  text-align: start;
+  vertical-align: top;
+  padding: .75rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.lesson-table th {
+  color: var(--accent-strong);
+  background: var(--accent-pale);
+  font-size: .82rem;
+}
+
+.lesson-table tr:last-child td { border-bottom: 0; }
+.lesson-table tbody tr:nth-child(even) { background: var(--canvas); }
+.lesson-table td .lesson-note { font-size: .84rem; }
+.lesson-table p { margin-block-end: .45rem; }
+.lesson-block--inventoryTable table { min-inline-size: 560px; }
+.lesson-block--inventoryTable th:first-child { inline-size: 23%; }
+.lesson-block--inventoryTable th:nth-child(2) { inline-size: 45%; }
+.lesson-form + .lesson-form {
+  margin-block-start: .7rem;
+  padding-block-start: .7rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.lesson-target, .lesson-example-target, .lesson-flashcard-cue {
+  white-space: pre-line;
+  unicode-bidi: isolate;
+  font-size: 1.08rem;
+  font-weight: 650;
+}
+
+.lesson-examples {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lesson-example {
+  padding: .9rem 0;
+  border-block-start: 1px solid var(--line);
+}
+
+.lesson-example :is(.lesson-example-target, .lesson-example-translation, .lesson-speaker) {
+  margin-block-end: .3rem;
+}
+
+.lesson-speaker {
+  color: var(--accent);
+  font-size: .82rem;
+  font-weight: 650;
+}
+
+.lesson-media {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.lesson-media figcaption {
+  margin: .5rem 0 .2rem;
+  color: var(--muted);
+  font-size: .84rem;
+}
+
+.lesson-media :is(audio, video, img) {
+  display: block;
+  max-inline-size: 100%;
+}
+
+.lesson-media :is(audio, video) { inline-size: 100%; }
+.lesson-media audio { block-size: 39px; }
+.lesson-media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: .85rem;
+  margin-block-end: .9rem;
+}
+
+.lesson-access, .lesson-rubric {
+  margin-block: .45rem;
+  color: var(--muted);
+}
+
+.lesson-access summary, .lesson-rubric summary {
+  padding: .4rem 0;
+  cursor: pointer;
+  color: var(--accent-strong);
+  font-size: .86rem;
+  font-weight: 600;
+}
+
+.lesson-access p, .lesson-rubric p { margin-block: .5rem; }
+
+.lesson-diagram {
+  display: grid;
+  gap: .7rem;
+  margin: 0;
+}
+
+.lesson-diagram-edge {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.lesson-diagram-node {
+  padding: .38rem .68rem;
+  border-radius: 8px;
+  color: var(--accent-strong);
+  background: var(--accent-pale);
+  font-weight: 600;
+}
+
+.lesson-diagram-relation, .lesson-diagram figcaption {
+  color: var(--muted);
+  font-size: .86rem;
+}
+
+.lesson-question {
+  min-inline-size: 0;
+  margin: 1rem 0;
+  padding: .8rem 1rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.lesson-question legend {
+  max-inline-size: 100%;
+  padding-inline: .25rem;
+  font-weight: 620;
+}
+
+.lesson-question-controls {
+  display: grid;
+  gap: .45rem;
+  margin: .6rem 0;
+}
+
+.lesson-choice {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-block-size: 42px;
+  inline-size: fit-content;
+  cursor: pointer;
+}
+
+.lesson-choice input {
+  flex: 0 0 1rem;
+  inline-size: 1rem;
+  block-size: 1rem;
+  accent-color: var(--accent);
+}
+
+.lesson-pick, .lesson-response {
+  display: grid;
+  gap: .32rem;
+  font-size: .88rem;
+  font-weight: 600;
+}
+
+.lesson-pick select, .lesson-response-field {
+  inline-size: min(100%, 35rem);
+  min-block-size: 42px;
+  padding: .5rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--paper);
+  font-weight: 400;
+}
+
+.lesson-pick select { inline-size: min(100%, 22rem); }
+.lesson-response textarea { resize: vertical; }
+
+.lesson-button {
+  min-block-size: 40px;
+  padding: .42rem .78rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--accent-strong);
+  background: var(--paper);
+  cursor: pointer;
+  font-size: .86rem;
+  font-weight: 650;
+}
+
+.lesson-button:hover:enabled { background: var(--accent-pale); }
+.lesson-button:disabled { opacity: .61; cursor: default; }
+
+.lesson-answer {
+  margin-block-start: .75rem;
+  padding: .85rem;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0 7px 7px 0;
+  background: var(--accent-pale);
+}
+
+.lesson-answer-status { font-weight: 650; }
+.lesson-model strong { display: block; }
+.lesson-model span { white-space: pre-line; }
+
+.lesson-flashcards {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.lesson-flashcard-face {
+  padding: .85rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.lesson-flashcard-answer {
+  margin-block-start: .6rem;
+  padding-block-start: .6rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.lesson-card-actions, .lesson-card-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.lesson-card-nav { margin-block-start: .6rem; }
+
+@media (width <= 520px) {
+  .lesson-table th, .lesson-table td { padding: .58rem; }
+  .lesson-question { padding-inline: .65rem; }
+}

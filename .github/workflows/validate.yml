@@ -1,0 +1,65 @@
+name: Validate and build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: validate-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Load latest accepted default-branch publication ledger
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          run_id=$(gh api --method GET "repos/$GH_REPO/actions/workflows/validate.yml/runs" \
+            -f branch="$DEFAULT_BRANCH" -f status=success -f per_page=5 \
+            --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")][0].id // empty')
+          if [ -n "$run_id" ]; then
+            artifact_id=$(gh api --method GET "repos/$GH_REPO/actions/runs/$run_id/artifacts" \
+              -f name=relinguapp-publication-ledger \
+              --jq '[.artifacts[] | select(.expired == false)][0].id // empty')
+            if [ -n "$artifact_id" ]; then
+              gh run download "$run_id" --name relinguapp-publication-ledger --dir .relinguapp/prior
+              test -s .relinguapp/prior/accepted.json
+              printf '%s\n' 'RELINGUAPP_LEDGER=.relinguapp/prior/accepted.json' >> "$GITHUB_ENV"
+            else
+              echo "::notice::The previous ledger artifact is unavailable. Using the tracked publication ledger."
+            fi
+          fi
+      - run: npm run content:validate
+      - run: npm run content:build
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relinguapp-static
+          path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event_name != 'pull_request'
+        with:
+          name: relinguapp-publication-ledger
+          path: .relinguapp/accepted.json
+          include-hidden-files: true
+          if-no-files-found: error

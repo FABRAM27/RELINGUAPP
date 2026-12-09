@@ -1,0 +1,2125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ulc:schema:educational-module:1.0.0",
+  "title": "Universal Language Curriculum educational module",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "meta": {"$ref":"#/$defs/meta","description":"Source editions, identity and revision ledger."},
+    "alignment": {"$ref":"#/$defs/alignment","description":"Exact source obligations and expected allocations."},
+    "inventory": {"$ref":"#/$defs/inventory","description":"Mapped forms, developments, support and audited counts."},
+    "examples": {"type":"array","items":{"$ref":"#/$defs/example"},"description":"Reusable example bank."},
+    "sections": {
+      "type": "array",
+      "items": {"$ref":"#/$defs/section"},
+      "minItems": 1,
+      "description": "Ordered primary instructional sequence."
+    },
+    "blocks": {
+      "type": "array",
+      "items": {"$ref":"#/$defs/block"},
+      "minItems": 1,
+      "description": "Single authoritative definition per block."
+    },
+    "studySets": {
+      "type": "array",
+      "items": {"$ref":"#/$defs/studySet"},
+      "description": "Secondary sitting plan. Empty leaves pacing open."
+    },
+    "activities": {
+      "type": "array",
+      "items": {"$ref":"#/$defs/activity"},
+      "minItems": 1,
+      "description": "Complete guided or assessment interactions."
+    },
+    "resources": {
+      "type": "array",
+      "items": {"$ref":"#/$defs/resource"},
+      "description": "Manifest of referenced assets, empty if none."
+    },
+    "coverage": {"type":"array","items":{"$ref":"#/$defs/coverage"},"description":"One typed evidence map for each new item."},
+    "assessment": {"$ref":"#/$defs/assessment","description":"Planned checks, evidence criteria, remediation and review."},
+    "limitations": {
+      "type": "array",
+      "items": {"$ref":"#/$defs/text"},
+      "uniqueItems": true,
+      "description": "Explicit gaps and restrictions on use or claims."
+    }
+  },
+  "required": [
+    "meta",
+    "alignment",
+    "inventory",
+    "examples",
+    "sections",
+    "blocks",
+    "studySets",
+    "activities",
+    "resources",
+    "coverage",
+    "assessment",
+    "limitations"
+  ],
+  "allOf": [
+    {
+      "if": {"properties":{"meta":{"properties":{"moduleType":{"const":"lesson"}}}}},
+      "then": {
+        "properties": {
+          "sections": {
+            "minItems": 5,
+            "maxItems": 5,
+            "prefixItems": [
+              {"properties":{"role":{"const":"newInventory"}}},
+              {"properties":{"role":{"const":"concepts"}}},
+              {"properties":{"role":{"const":"explanation"}}},
+              {"properties":{"role":{"const":"examples"}}},
+              {"properties":{"role":{"const":"practice"}}}
+            ]
+          },
+          "inventory": {"properties":{"words":{"minItems":1}}}
+        }
+      },
+      "else": {
+        "properties": {
+          "alignment": {"properties":{"expectedWordIds":{"maxItems":0},"expectedExpressionIds":{"maxItems":0}}},
+          "inventory": {"properties":{"words":{"maxItems":0},"expressions":{"maxItems":0}}},
+          "coverage": {"maxItems":0}
+        }
+      }
+    },
+    {
+      "if": {"properties":{"meta":{"properties":{"status":{"enum":["incomplete","unvalidated"]}}}}},
+      "then": {"properties":{"limitations":{"minItems":1}}}
+    },
+    {
+      "if": {"properties":{"meta":{"properties":{"moduleType":{"const":"unitCheckpoint"}}}}},
+      "then": {"properties":{"sections":{"contains":{"properties":{"role":{"const":"assessment"}}}}}}
+    },
+    {
+      "if": {"properties":{"meta":{"properties":{"moduleType":{"const":"levelExit"}}}}},
+      "then": {"properties":{"sections":{"contains":{"properties":{"role":{"const":"assessment"}}}}}}
+    },
+    {
+      "if": {"properties":{"meta":{"properties":{"moduleType":{"const":"supplement"}}}}},
+      "then": {"properties":{"sections":{"contains":{"properties":{"role":{"const":"supplement"}}}}}}
+    },
+    {
+      "if": {"properties":{"meta":{"properties":{"moduleType":{"const":"review"}}}}},
+      "then": {"properties":{"sections":{"contains":{"properties":{"role":{"const":"review"}}}}}}
+    }
+  ],
+  "$defs": {
+    "text": {"type":"string","minLength":1,"pattern":"\\S"},
+    "count": {"type":"integer","minimum":0},
+    "positive": {"type":"integer","minimum":1},
+    "flag": {"type":"boolean"},
+    "fraction": {"type":"number","minimum":0,"maximum":1},
+    "lang": {
+      "type": "string",
+      "pattern": "^(?:(?:[a-z]{2,8}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(?:-x(?:-[a-z0-9]{1,8})+)?|x(?:-[a-z0-9]{1,8})+))$"
+    },
+    "courseId": {
+      "type": "string",
+      "pattern": "^(?:ULC-(?:[a-z]{2,8}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(?:-x(?:-[a-z0-9]{1,8})+)?|x(?:-[a-z0-9]{1,8})+))$"
+    },
+    "moduleId": {
+      "type": "string",
+      "pattern": "^(?:(?:[a-z]{2,8}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(?:-x(?:-[a-z0-9]{1,8})+)?|x(?:-[a-z0-9]{1,8})+)-(?:PRE_A1|A1|A2|B1|B2|C1)(?:_U[0-9]{2}_(?:L[0-9]{2}|CHECK|REVIEW[0-9]{2})|_EXIT)(?:_SUP[0-9]{3,})?)$"
+    },
+    "universalId": {
+      "type": "string",
+      "pattern": "^(?:(?:PRE_A1|A1|A2|B1|B2|C1)(?:_U[0-9]{2}_(?:L[0-9]{2}|CHECK|REVIEW[0-9]{2})|_EXIT))$"
+    },
+    "unitId": {"type":"string","pattern":"^(?:(?:PRE_A1|A1|A2|B1|B2|C1)_U[0-9]{2})$"},
+    "wordId": {"type":"string","pattern":"^(?:W[0-9]{6})$"},
+    "expressionId": {"type":"string","pattern":"^(?:E[0-9]{6})$"},
+    "itemId": {"type":"string","pattern":"^(?:[WE][0-9]{6})$"},
+    "formId": {
+      "type": "string",
+      "pattern": "^(?:(?:[a-z]{2,8}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(?:-x(?:-[a-z0-9]{1,8})+)?|x(?:-[a-z0-9]{1,8})+)_FORM_[0-9]{6,})$"
+    },
+    "supportId": {
+      "type": "string",
+      "pattern": "^(?:(?:[a-z]{2,8}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*(?:-x(?:-[a-z0-9]{1,8})+)?|x(?:-[a-z0-9]{1,8})+)_SUP_[0-9]{6})$"
+    },
+    "version": {"type":"string","pattern":"^(?:(?:0|[1-9][0-9]*)(?:\\.(?:0|[1-9][0-9]*)){2})$"},
+    "outlineVersion": {"type":"string","pattern":"^(?:ULC-OUTLINE-[0-9]+(?:\\.[0-9]+)+)$"},
+    "levelVersion": {"type":"string","pattern":"^(?:ULC-(?:PRE_A1|A1|A2|B1|B2|C1)-[0-9]+(?:\\.[0-9]+)+)$"},
+    "path": {"type":"string","pattern":"^(?:(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)+)$"},
+    "extensionId": {"type":"string","pattern":"^(?:ext-[a-z][a-z0-9-]*)$"},
+    "date": {"type":"string","pattern":"^(?:[0-9]{4}-[0-9]{2}-[0-9]{2})$","format":"date"},
+    "url": {"type":"string","format":"uri","pattern":"^https://"},
+    "sectionId": {"type":"string","pattern":"^(?:sec-[0-9]{4,})$"},
+    "blockId": {"type":"string","pattern":"^(?:b-[0-9]{4,})$"},
+    "exampleId": {"type":"string","pattern":"^(?:ex-[0-9]{4,})$"},
+    "activityId": {"type":"string","pattern":"^(?:a-[0-9]{4,})$"},
+    "questionId": {"type":"string","pattern":"^(?:q-[0-9]{4,})$"},
+    "cardId": {"type":"string","pattern":"^(?:fc-[0-9]{4,})$"},
+    "resourceId": {"type":"string","pattern":"^(?:r-[0-9]{4,})$"},
+    "objectiveId": {"type":"string","pattern":"^(?:o-[0-9]{4,})$"},
+    "requirementId": {"type":"string","pattern":"^(?:req-[0-9]{4,})$"},
+    "setId": {"type":"string","pattern":"^(?:set-[0-9]{4,})$"},
+    "choiceId": {"type":"string","pattern":"^(?:c-[0-9]{4,})$"},
+    "rubricId": {"type":"string","pattern":"^(?:rub-[0-9]{4,})$"},
+    "sourceId": {"type":"string","pattern":"^(?:src-[0-9]{4,})$"},
+    "nodeId": {"type":"string","pattern":"^(?:n-[0-9]{4,})$"},
+    "evidenceId": {"oneOf":[{"$ref":"#/$defs/blockId"},{"$ref":"#/$defs/exampleId"},{"$ref":"#/$defs/questionId"}]},
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lang": {"$ref":"#/$defs/lang","description":"Language of this text."},
+        "value": {
+          "$ref": "#/$defs/text",
+          "description": "Unicode content in logical order. Plain text except in explicitly designated Markdown fields."
+        },
+        "direction": {
+          "enum": ["auto","ltr","rtl"],
+          "description": "Base direction. Omission means auto, determined for this span."
+        }
+      },
+      "required": ["lang","value"]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/sourceId","description":"Local citation key."},
+        "role": {
+          "enum": ["master","outline","level","standard","continuity","linguistic","resource","extension"],
+          "description": "Authority or evidentiary function."
+        },
+        "title": {"$ref":"#/$defs/text","description":"Actual document or resource title."},
+        "edition": {
+          "$ref": "#/$defs/text",
+          "description": "Printed edition or date. For an unversioned source use unversioned and identify the copy in locator."
+        },
+        "locator": {
+          "$ref": "#/$defs/text",
+          "description": "Identifiable source version, heading, publication locator or verified public reference."
+        }
+      },
+      "required": ["id","role","title","edition","locator"]
+    },
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "revision": {"$ref":"#/$defs/positive","description":"Module revision established by this change."},
+        "date": {"$ref":"#/$defs/date","description":"Change date."},
+        "reason": {"$ref":"#/$defs/text","description":"Reason for creation, correction or revision."},
+        "affected": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/text"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Affected stable IDs, including retired IDs. Use the module ID for initial creation."
+        },
+        "consequences": {
+          "$ref": "#/$defs/text",
+          "description": "Dependencies, effects on earlier editions and migration instructions where needed."
+        }
+      },
+      "required": ["revision","date","reason","affected","consequences"]
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {"const":"1.0.0","description":"Exact module schema edition."},
+        "outlineVersion": {"$ref":"#/$defs/outlineVersion","description":"Exact architecture edition."},
+        "levelDesignVersion": {"$ref":"#/$defs/levelVersion","description":"Exact level design edition matching level."},
+        "languageTag": {"$ref":"#/$defs/lang","description":"Stable course language and variety identifier."},
+        "languageName": {"$ref":"#/$defs/text","description":"English name of target language."},
+        "standardVariety": {
+          "$ref": "#/$defs/text",
+          "description": "Selected standard, including significant spoken, written or regional conventions."
+        },
+        "modality": {
+          "enum": ["spoken","signed","written","multimodal"],
+          "description": "Primary implementation modality. Describe individual strands in alignment."
+        },
+        "courseId": {"$ref":"#/$defs/courseId","description":"ULC- followed by the exact course tag."},
+        "moduleId": {"$ref":"#/$defs/moduleId","description":"Language-specific identity and filename stem."},
+        "universalModuleId": {
+          "$ref": "#/$defs/universalId",
+          "description": "Exact source ID. A supplement inherits its parent's source ID."
+        },
+        "moduleType": {
+          "enum": ["lesson","unitCheckpoint","review","levelExit","supplement"],
+          "description": "Determines numbering, section sequence, allocations and source relation."
+        },
+        "level": {"enum":["PRE_A1","A1","A2","B1","B2","C1"],"description":"Permanent level code."},
+        "unitId": {
+          "$ref": "#/$defs/unitId",
+          "description": "Unit of a unit-scoped module. Required when a supplement's parent has a unit."
+        },
+        "levelLessonNumber": {"$ref":"#/$defs/positive","description":"Ordinary instructional lesson number within this level."},
+        "unitLessonNumber": {"$ref":"#/$defs/positive","description":"Instructional lesson number within this unit."},
+        "coursePosition": {"$ref":"#/$defs/positive","description":"Course-wide instructional position when assigned."},
+        "parentModuleId": {"$ref":"#/$defs/moduleId","description":"For a supplement, exact parent language module."},
+        "originalTitle": {
+          "$ref": "#/$defs/text",
+          "description": "Exact universal source title. Supplements retain the parent title and title their own content in sections."
+        },
+        "revision": {"$ref":"#/$defs/positive","description":"Language-specific revision starting at one."},
+        "createdOn": {"$ref":"#/$defs/date","description":"Date of initial language-specific edition."},
+        "revisedOn": {"$ref":"#/$defs/date","description":"Most recent revision date after edition one."},
+        "status": {
+          "enum": ["complete","incomplete","unvalidated"],
+          "description": "Release classification defined in section 11."
+        },
+        "sources": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/source"},
+          "minItems": 1,
+          "description": "Four controlling document roles plus other sources actually used."
+        },
+        "history": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/change"},
+          "minItems": 1,
+          "description": "Ordered revision ledger with one entry per edition."
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "outlineVersion",
+        "levelDesignVersion",
+        "languageTag",
+        "languageName",
+        "standardVariety",
+        "modality",
+        "courseId",
+        "moduleId",
+        "universalModuleId",
+        "moduleType",
+        "level",
+        "originalTitle",
+        "revision",
+        "createdOn",
+        "status",
+        "sources",
+        "history"
+      ],
+      "allOf": [
+        {
+          "if": {"properties":{"moduleType":{"const":"lesson"}},"required":["moduleType"]},
+          "then": {"required":["unitId","levelLessonNumber","unitLessonNumber","coursePosition"]},
+          "else": {
+            "not": {
+              "anyOf": [
+                {"required":["levelLessonNumber"]},
+                {"required":["unitLessonNumber"]},
+                {"required":["coursePosition"]}
+              ]
+            }
+          }
+        },
+        {
+          "if": {"properties":{"moduleType":{"enum":["review","unitCheckpoint"]}},"required":["moduleType"]},
+          "then": {"required":["unitId"]}
+        },
+        {
+          "if": {"properties":{"moduleType":{"const":"levelExit"}},"required":["moduleType"]},
+          "then": {"not":{"anyOf":[{"required":["unitId"]}]}}
+        },
+        {
+          "if": {"properties":{"moduleType":{"const":"supplement"}},"required":["moduleType"]},
+          "then": {"required":["parentModuleId"]},
+          "else": {"not":{"anyOf":[{"required":["parentModuleId"]}]}}
+        },
+        {
+          "if": {"properties":{"revision":{"const":1}},"required":["revision"]},
+          "then": {"not":{"anyOf":[{"required":["revisedOn"]}]}},
+          "else": {"required":["revisedOn"]}
+        },
+        {
+          "if": {"properties":{"moduleType":{"const":"lesson"}},"required":["moduleType"]},
+          "then": {"properties":{"universalModuleId":{"pattern":"_L[0-9]{2}$"}}}
+        },
+        {
+          "if": {"properties":{"moduleType":{"const":"unitCheckpoint"}},"required":["moduleType"]},
+          "then": {"properties":{"universalModuleId":{"pattern":"_CHECK$"}}}
+        },
+        {
+          "if": {"properties":{"moduleType":{"const":"levelExit"}},"required":["moduleType"]},
+          "then": {"properties":{"universalModuleId":{"pattern":"_EXIT$"}}}
+        },
+        {
+          "if": {"properties":{"moduleType":{"const":"review"}},"required":["moduleType"]},
+          "then": {"properties":{"universalModuleId":{"pattern":"_REVIEW[0-9]{2}$"}}}
+        },
+        {"properties":{"sources":{"contains":{"properties":{"role":{"const":"master"}}}}}},
+        {"properties":{"sources":{"contains":{"properties":{"role":{"const":"outline"}}}}}},
+        {"properties":{"sources":{"contains":{"properties":{"role":{"const":"level"}}}}}},
+        {"properties":{"sources":{"contains":{"properties":{"role":{"const":"standard"}}}}}}
+      ]
+    },
+    "objective": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/objectiveId","description":"Objective key."},
+        "statement": {"$ref":"#/$defs/text","description":"Observable educational outcome in English."}
+      },
+      "required": ["id","statement"]
+    },
+    "requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/requirementId","description":"Local traceability key for an exact source obligation."},
+        "kind": {
+          "enum": [
+            "concept",
+            "coverageGroup",
+            "application",
+            "spanishBank",
+            "exampleProgression",
+            "review",
+            "assessment",
+            "completion",
+            "prerequisite"
+          ],
+          "description": "Role of the obligation."
+        },
+        "sourceId": {"$ref":"#/$defs/sourceId","description":"Controlling document."},
+        "locator": {"$ref":"#/$defs/text","description":"Exact heading, numbered prompt, group, task or station identifier."},
+        "specification": {
+          "$ref": "#/$defs/span",
+          "description": "Source requirement or prompt. Preserve the wording of Spanish bank prompts."
+        },
+        "itemIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/itemId"},
+          "uniqueItems": true,
+          "description": "All affected canonical IDs. Expand the entire membership of a coverage group."
+        },
+        "blockIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/blockId"},
+          "uniqueItems": true,
+          "description": "Blocks implementing this obligation."
+        },
+        "questionIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/questionId"},
+          "uniqueItems": true,
+          "description": "Questions implementing this obligation."
+        }
+      },
+      "required": ["id","kind","sourceId","locator","specification","itemIds","blockIds","questionIds"]
+    },
+    "alignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "purpose": {"$ref":"#/$defs/text","description":"Communicative function of this module."},
+        "objectives": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/objective"},
+          "minItems": 1,
+          "description": "Local objectives drawn from its specification."
+        },
+        "prerequisites": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/universalId"},
+          "uniqueItems": true,
+          "description": "Exact prerequisite lessons and gates, including cross-level dependencies."
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/text"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Expected performances and relevant conditions."
+        },
+        "requirements": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/requirement"},
+          "minItems": 1,
+          "description": "Source concepts, applications, groups, example progression, practice bank, assessment and review."
+        },
+        "expectedWordIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/wordId"},
+          "uniqueItems": true,
+          "description": "Exact source-derived new word assignment."
+        },
+        "expectedExpressionIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/expressionId"},
+          "uniqueItems": true,
+          "description": "Exact source-derived new expression assignment."
+        }
+      },
+      "required": ["purpose","objectives","prerequisites","outcomes","requirements","expectedWordIds","expectedExpressionIds"]
+    },
+    "form": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/formId",
+          "description": "Stable course realization ID, reused when the same form serves multiple meanings."
+        },
+        "representation": {
+          "$ref": "#/$defs/span",
+          "description": "Native written realization where applicable. A sign without conventional writing has an identified sign-form description linked to an appropriate visual model."
+        },
+        "transliteration": {"$ref":"#/$defs/text","description":"Recognized transliteration with the system named."},
+        "formGuidance": {"$ref":"#/$defs/text","description":"Pronunciation or sign-form guidance, including qualifications."},
+        "grammar": {
+          "$ref": "#/$defs/text",
+          "description": "Target-language grammatical classification, relevant inflection, construction or sign parameters."
+        },
+        "usage": {"$ref":"#/$defs/text","description":"Register, context and restrictions."},
+        "firstEncounter": {
+          "$ref": "#/$defs/universalId",
+          "description": "First documented curricular encounter including chunk exposure. Omit when unknown and disclose that limitation."
+        },
+        "resourceIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/resourceId"},
+          "uniqueItems": true,
+          "description": "Media supporting this form."
+        }
+      },
+      "required": ["id","representation","formGuidance","grammar","usage","resourceIds"]
+    },
+    "mapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "formId": {"$ref":"#/$defs/formId","description":"Applicable locally defined target form."},
+        "condition": {"$ref":"#/$defs/text","description":"Context or sense in which this realization is natural."}
+      },
+      "required": ["formId","condition"]
+    },
+    "word": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/wordId","description":"Assigned permanent canonical ID."},
+        "headword": {"$ref":"#/$defs/text","description":"Exact English reference headword."},
+        "meaning": {"$ref":"#/$defs/text","description":"Precise intended English meaning."},
+        "referenceCategory": {"$ref":"#/$defs/text","description":"English reference grammatical category."},
+        "senseRestriction": {"$ref":"#/$defs/text","description":"Required sense and usage restrictions."},
+        "realizations": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/mapping"},
+          "minItems": 1,
+          "description": "Natural realizations with their conditions."
+        },
+        "mappingNote": {
+          "$ref": "#/$defs/text",
+          "description": "Explain the linguistic relationship, including shared forms or split equivalents where relevant."
+        },
+        "exampleIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/exampleId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Contextual examples treating this meaning."
+        },
+        "activityIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/activityId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Practice treating this meaning."
+        }
+      },
+      "required": [
+        "id",
+        "headword",
+        "meaning",
+        "referenceCategory",
+        "senseRestriction",
+        "realizations",
+        "mappingNote",
+        "exampleIds",
+        "activityIds"
+      ]
+    },
+    "slot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref":"#/$defs/text","description":"Unique slot label within this frame."},
+        "constraint": {"$ref":"#/$defs/text","description":"Semantic, grammatical and situational substitution limits."},
+        "sample": {"$ref":"#/$defs/span","description":"Natural slot value."}
+      },
+      "required": ["name","constraint","sample"]
+    },
+    "expression": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/expressionId","description":"Assigned permanent expression ID."},
+        "referenceExpression": {"$ref":"#/$defs/text","description":"Exact reference expression or frame in English."},
+        "function": {"$ref":"#/$defs/text","description":"Intended communicative meaning."},
+        "situation": {"$ref":"#/$defs/text","description":"Source situation and register."},
+        "realizations": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/mapping"},
+          "minItems": 1,
+          "description": "Natural model first, followed by documented variants. Referenced forms supply pronunciation or sign guidance."
+        },
+        "usage": {"$ref":"#/$defs/text","description":"Context, use and pragmatic restrictions."},
+        "slots": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/slot"},
+          "description": "Frame slot specifications. Empty for a fixed expression."
+        },
+        "exampleIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/exampleId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Contextual demonstrations."
+        },
+        "activityIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/activityId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Activities eliciting the expression."
+        }
+      },
+      "required": [
+        "id",
+        "referenceExpression",
+        "function",
+        "situation",
+        "realizations",
+        "usage",
+        "slots",
+        "exampleIds",
+        "activityIds"
+      ]
+    },
+    "reviewItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/itemId","description":"Earlier word or expression in this module."},
+        "introducedIn": {"$ref":"#/$defs/universalId","description":"Original introduction lesson."},
+        "meaning": {"$ref":"#/$defs/text","description":"Previously assigned meaning or function."},
+        "formIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/formId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Applicable, locally supplied target realizations."
+        }
+      },
+      "required": ["id","introducedIn","meaning","formIds"]
+    },
+    "development": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": ["sense","grammar"],
+          "description": "Later sense or grammatical development with zero canonical increment."
+        },
+        "itemIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/itemId"},
+          "uniqueItems": true,
+          "description": "Affected canonical records. Sense development identifies its original word."
+        },
+        "detail": {"$ref":"#/$defs/text","description":"Distinction from earlier instruction."},
+        "scheduledIn": {"$ref":"#/$defs/universalId","description":"Module assigned to teach this development."},
+        "formIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/formId"},
+          "uniqueItems": true,
+          "description": "Known relevant realizations."
+        },
+        "blockIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/blockId"},
+          "uniqueItems": true,
+          "description": "Instructional sites when due in this module."
+        }
+      },
+      "required": ["kind","itemIds","detail","scheduledIn","formIds","blockIds"],
+      "allOf": [
+        {
+          "if": {"properties":{"kind":{"const":"sense"}},"required":["kind"]},
+          "then": {
+            "properties": {"itemIds":{"type":"array","items":{"$ref":"#/$defs/wordId"},"minItems":1,"uniqueItems":true}}
+          }
+        }
+      ]
+    },
+    "support": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/supportId","description":"Stable language-specific support-register ID."},
+        "formIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/formId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Locally defined realizations."
+        },
+        "function": {"$ref":"#/$defs/text","description":"Immediate accessible explanation of the support."},
+        "reason": {"$ref":"#/$defs/text","description":"Why the assigned content needs it."},
+        "firstUse": {"$ref":"#/$defs/universalId","description":"First module using it."},
+        "reviewIn": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/universalId"},
+          "uniqueItems": true,
+          "description": "Scheduled review points."
+        },
+        "fullAnalysisIn": {"$ref":"#/$defs/universalId","description":"Scheduled full analysis or consolidation."}
+      },
+      "required": ["id","formIds","function","reason","firstUse","reviewIn","fullAnalysisIn"]
+    },
+    "lexicalCount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/text",
+          "description": "Declared dictionary-entry convention and identifiable audited ledger."
+        },
+        "newEntries": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/text"},
+          "uniqueItems": true,
+          "description": "Distinct normalized target lexical keys first introduced here."
+        },
+        "priorCount": {"$ref":"#/$defs/count","description":"Earlier cumulative distinct target lexical entries."},
+        "total": {
+          "$ref": "#/$defs/count",
+          "description": "Prior count plus distinct new keys after checking ledger disjointness."
+        }
+      },
+      "required": ["basis","newEntries","priorCount","total"]
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "words": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/word"},
+          "description": "Only newly assigned canonical word records."
+        },
+        "expressions": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/expression"},
+          "description": "Only newly assigned expression records."
+        },
+        "forms": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/form"},
+          "description": "All locally required target forms, including earlier forms."
+        },
+        "reviewed": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/reviewItem"},
+          "description": "Earlier items used or assessed, separate from new lists."
+        },
+        "developments": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/development"},
+          "description": "Current and scheduled sense or grammar developments."
+        },
+        "support": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/support"},
+          "description": "Necessary and explicitly identified language-specific support."
+        },
+        "priorCoreCount": {
+          "$ref": "#/$defs/count",
+          "description": "Audited prior course-wide canonical total at the curricular anchor."
+        },
+        "priorExpressionCount": {"$ref":"#/$defs/count","description":"Audited prior course-wide expression total."},
+        "cumulativeCoreCount": {"$ref":"#/$defs/count","description":"Prior plus distinct new canonical words."},
+        "cumulativeExpressionCount": {"$ref":"#/$defs/count","description":"Prior plus distinct new expressions."},
+        "targetLexicalCount": {
+          "$ref": "#/$defs/lexicalCount",
+          "description": "Only when the actual implementation ledger supports a reliable distinct lexical count."
+        }
+      },
+      "required": [
+        "words",
+        "expressions",
+        "forms",
+        "reviewed",
+        "developments",
+        "support",
+        "priorCoreCount",
+        "priorExpressionCount",
+        "cumulativeCoreCount",
+        "cumulativeExpressionCount"
+      ]
+    },
+    "example": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/exampleId","description":"Local example identity."},
+        "target": {
+          "$ref": "#/$defs/span",
+          "description": "Natural target utterance, native text when applicable; provide a visual resource for a signed model."
+        },
+        "english": {"$ref":"#/$defs/text","description":"English translation of the complete example."},
+        "context": {"$ref":"#/$defs/text","description":"Participants, situation and relevant perspective."},
+        "speaker": {"$ref":"#/$defs/text","description":"Participant label in a dialogue."},
+        "annotations": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/span"},
+          "minItems": 1,
+          "description": "Ordered grammatical or semantic annotations."
+        },
+        "itemIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/itemId"},
+          "uniqueItems": true,
+          "description": "Canonical meanings or expressions illustrated."
+        },
+        "resourceIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/resourceId"},
+          "uniqueItems": true,
+          "description": "Associated stimuli or models."
+        }
+      },
+      "required": ["id","target","english","context","itemIds","resourceIds"]
+    },
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "blockId": {"$ref":"#/$defs/blockId","description":"Target diagram or table block."},
+        "row": {"$ref":"#/$defs/positive","description":"One-based data row, excluding headers."},
+        "column": {"$ref":"#/$defs/positive","description":"One-based column."},
+        "nodeId": {"$ref":"#/$defs/nodeId","description":"Target node in the referenced graph."}
+      },
+      "required": ["blockId"],
+      "oneOf": [
+        {"required":["row","column"],"not":{"anyOf":[{"required":["nodeId"]}]}},
+        {"required":["nodeId"],"not":{"anyOf":[{"required":["row"]},{"required":["column"]}]}}
+      ]
+    },
+    "choice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/choiceId","description":"Stable option ID within this module."},
+        "label": {"$ref":"#/$defs/span","description":"Learner-facing option or sentence segment."},
+        "group": {"enum":["left","right"],"description":"Side in a matching exercise."},
+        "feedback": {"$ref":"#/$defs/text","description":"Option-specific English feedback shown after permitted reveal."},
+        "anchor": {"$ref":"#/$defs/anchor","description":"Required for a table cell or diagram node choice."}
+      },
+      "required": ["id","label"]
+    },
+    "pair": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "left": {"$ref":"#/$defs/choiceId","description":"Left matching option."},
+        "right": {"$ref":"#/$defs/choiceId","description":"Associated right option."}
+      },
+      "required": ["left","right"]
+    },
+    "solution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": ["one","set","order","pairs","text","rubric"],
+          "description": "Comparison method or judgement route."
+        },
+        "keys": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/choiceId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "One selected key, unordered exact set, or ordered sequence."
+        },
+        "pairs": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/pair"},
+          "minItems": 1,
+          "description": "Expected complete set of left/right associations."
+        },
+        "answers": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/span"},
+          "minItems": 1,
+          "description": "Accepted whole-text answers for a bounded text task."
+        },
+        "comparison": {
+          "enum": ["exactNfc","trimNfc","foldTrimNfc"],
+          "description": "Unicode normalization and comparison policy for text."
+        },
+        "rubricIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/rubricId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Rubrics for open, self-judged or observed performance."
+        }
+      },
+      "required": ["kind"],
+      "allOf": [
+        {
+          "if": {"properties":{"kind":{"enum":["one","set","order"]}},"required":["kind"]},
+          "then": {"required":["keys"]},
+          "else": {"not":{"anyOf":[{"required":["keys"]}]}}
+        },
+        {
+          "if": {"properties":{"kind":{"const":"one"}},"required":["kind"]},
+          "then": {"properties":{"keys":{"maxItems":1}}}
+        },
+        {
+          "if": {"properties":{"kind":{"const":"pairs"}},"required":["kind"]},
+          "then": {"required":["pairs"]},
+          "else": {"not":{"anyOf":[{"required":["pairs"]}]}}
+        },
+        {
+          "if": {"properties":{"kind":{"const":"text"}},"required":["kind"]},
+          "then": {"required":["answers","comparison"]},
+          "else": {"not":{"anyOf":[{"required":["answers"]},{"required":["comparison"]}]}}
+        },
+        {
+          "if": {"properties":{"kind":{"const":"rubric"}},"required":["kind"]},
+          "then": {"required":["rubricIds"]},
+          "else": {"not":{"anyOf":[{"required":["rubricIds"]}]}}
+        }
+      ]
+    },
+    "feedback": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "success": {"$ref":"#/$defs/text","description":"English explanation of why an answer works."},
+        "revisit": {"$ref":"#/$defs/text","description":"English correction and guidance for another attempt."},
+        "variation": {"$ref":"#/$defs/text","description":"Valid alternatives and limits of the key or model."}
+      },
+      "required": ["success","revisit","variation"]
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/questionId","description":"Stable question ID."},
+        "prompt": {
+          "$ref": "#/$defs/span",
+          "description": "Question or stimulus. For translation it contains the natural Spanish source."
+        },
+        "action": {"$ref":"#/$defs/text","description":"Expected learner action, response mode and permitted assistance."},
+        "choices": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/choice"},
+          "description": "Options or segments. Empty for a free response."
+        },
+        "hints": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/text"},
+          "uniqueItems": true,
+          "description": "Optional hints in increasing order of assistance."
+        },
+        "model": {
+          "$ref": "#/$defs/span",
+          "description": "Natural model, or an explicitly identified description of observable performance."
+        },
+        "alternatives": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/span"},
+          "description": "Other acceptable models. An empty list makes no exhaustiveness claim."
+        },
+        "solution": {"$ref":"#/$defs/solution","description":"Authoritative key or rubric links."},
+        "feedback": {"$ref":"#/$defs/feedback","description":"Explanatory feedback prepared in advance."},
+        "itemIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/itemId"},
+          "uniqueItems": true,
+          "description": "Specific canonical meanings deliberately elicited."
+        },
+        "resourceIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/resourceId"},
+          "uniqueItems": true,
+          "description": "Stimulus dependencies."
+        },
+        "modelResourceIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/resourceId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Answer-only audio or signed/other models hidden until reveal."
+        },
+        "points": {"$ref":"#/$defs/count","description":"Maximum score. Zero for unscored practice."}
+      },
+      "required": [
+        "id",
+        "prompt",
+        "action",
+        "choices",
+        "hints",
+        "model",
+        "alternatives",
+        "solution",
+        "feedback",
+        "itemIds",
+        "resourceIds",
+        "points"
+      ]
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "initial": {
+          "const": "answersHidden",
+          "description": "Initially show prompts and conceal key, models, alternatives and answer-bearing feedback."
+        },
+        "reveal": {
+          "enum": ["afterAttempt","afterSubmission","afterFinalAttempt"],
+          "description": "Earliest authorized answer disclosure."
+        },
+        "retry": {"enum":["none","limited","unlimited"],"description":"Allowed attempts."},
+        "maxAttempts": {
+          "$ref": "#/$defs/positive",
+          "description": "Total attempts including the first, at least two when retry is limited."
+        },
+        "scoring": {"enum":["unscored","exact","rubric","human","self"],"description":"Scoring or judgement procedure."},
+        "completion": {"$ref":"#/$defs/text","description":"Criteria to finish the activity and treatment of absent evidence."}
+      },
+      "required": ["initial","reveal","retry","scoring","completion"],
+      "allOf": [
+        {
+          "if": {"properties":{"retry":{"const":"limited"}},"required":["retry"]},
+          "then": {"required":["maxAttempts"],"properties":{"maxAttempts":{"minimum":2}}},
+          "else": {"not":{"anyOf":[{"required":["maxAttempts"]}]}}
+        },
+        {
+          "if": {"properties":{"reveal":{"const":"afterFinalAttempt"}},"required":["reveal"]},
+          "then": {"properties":{"retry":{"enum":["none","limited"]}}}
+        }
+      ]
+    },
+    "skill": {
+      "enum": [
+        "vocabulary",
+        "comprehension",
+        "grammar",
+        "translation",
+        "reading",
+        "listening",
+        "pronunciation",
+        "speaking",
+        "writing",
+        "signing",
+        "visualReception",
+        "interaction",
+        "mediation",
+        "selfAssessment",
+        "cumulative"
+      ]
+    },
+    "activity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/activityId","description":"Stable activity identity."},
+        "kind": {
+          "enum": [
+            "singleChoice",
+            "multipleAnswer",
+            "trueFalse",
+            "selectForm",
+            "matching",
+            "ordering",
+            "fillBlank",
+            "correction",
+            "translation",
+            "writtenResponse",
+            "oralResponse",
+            "signedResponse",
+            "interaction",
+            "selfCheck",
+            "tableSelect",
+            "diagramSelect"
+          ],
+          "description": "Registered interaction and question profile."
+        },
+        "input": {
+          "enum": ["one","many","pairs","sequence","text","speech","sign","performance","reflection"],
+          "description": "Expected response medium."
+        },
+        "evaluation": {"enum":["automatic","rubric","self","human"],"description":"Who or what may interpret the evidence."},
+        "skills": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/skill"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Targeted skill classifications."
+        },
+        "instructions": {"$ref":"#/$defs/text","description":"English directions, context and roles."},
+        "required": {"$ref":"#/$defs/flag","description":"Whether participation is required."},
+        "objectiveIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/objectiveId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Learning objectives sampled."
+        },
+        "resourceIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/resourceId"},
+          "uniqueItems": true,
+          "description": "Shared resource dependencies."
+        },
+        "requiresObservation": {
+          "$ref": "#/$defs/flag",
+          "description": "Whether evaluating the claimed skill requires observable performance."
+        },
+        "policy": {"$ref":"#/$defs/policy","description":"Initial state, reveal, retry, scoring and completion."},
+        "questions": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/question"},
+          "minItems": 1,
+          "description": "Complete ordered questions."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "input",
+        "evaluation",
+        "skills",
+        "instructions",
+        "required",
+        "objectiveIds",
+        "resourceIds",
+        "requiresObservation",
+        "policy",
+        "questions"
+      ],
+      "allOf": [
+        {
+          "if": {"properties":{"kind":{"const":"singleChoice"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["one"]},
+              "questions": {
+                "items": {"properties":{"solution":{"properties":{"kind":{"enum":["one"]}}},"choices":{"minItems":2}}}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"multipleAnswer"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["many"]},
+              "questions": {
+                "items": {"properties":{"solution":{"properties":{"kind":{"enum":["set"]}}},"choices":{"minItems":2}}}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"trueFalse"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["one"]},
+              "questions": {
+                "items": {"properties":{"solution":{"properties":{"kind":{"enum":["one"]}}},"choices":{"minItems":2}}}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"selectForm"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["one"]},
+              "questions": {
+                "items": {"properties":{"solution":{"properties":{"kind":{"enum":["one"]}}},"choices":{"minItems":2}}}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"matching"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["pairs"]},
+              "questions": {
+                "items": {"properties":{"solution":{"properties":{"kind":{"enum":["pairs"]}}},"choices":{"minItems":2}}}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"ordering"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["sequence"]},
+              "questions": {
+                "items": {"properties":{"solution":{"properties":{"kind":{"enum":["order"]}}},"choices":{"minItems":2}}}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"fillBlank"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["text"]},
+              "questions": {
+                "items": {
+                  "properties": {"solution":{"properties":{"kind":{"enum":["text","rubric"]}}},"choices":{"maxItems":0}}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"correction"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["text"]},
+              "questions": {
+                "items": {
+                  "properties": {"solution":{"properties":{"kind":{"enum":["text","rubric"]}}},"choices":{"maxItems":0}}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"translation"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["text","speech","sign"]},
+              "questions": {
+                "items": {"properties":{"solution":{"properties":{"kind":{"enum":["rubric"]}}},"choices":{"maxItems":0}}}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"writtenResponse"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["text"]},
+              "questions": {
+                "items": {"properties":{"solution":{"properties":{"kind":{"enum":["rubric"]}}},"choices":{"maxItems":0}}}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"oralResponse"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["speech"]},
+              "questions": {
+                "items": {"properties":{"solution":{"properties":{"kind":{"enum":["rubric"]}}},"choices":{"maxItems":0}}}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"signedResponse"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["sign"]},
+              "questions": {
+                "items": {"properties":{"solution":{"properties":{"kind":{"enum":["rubric"]}}},"choices":{"maxItems":0}}}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"interaction"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["performance"]},
+              "questions": {
+                "items": {"properties":{"solution":{"properties":{"kind":{"enum":["rubric"]}}},"choices":{"maxItems":0}}}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"selfCheck"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["reflection"]},
+              "questions": {
+                "items": {"properties":{"solution":{"properties":{"kind":{"enum":["rubric"]}}},"choices":{"maxItems":0}}}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"tableSelect"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["one","many"]},
+              "questions": {
+                "items": {
+                  "properties": {"solution":{"properties":{"kind":{"enum":["one","set"]}}},"choices":{"minItems":2}}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"diagramSelect"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "input": {"enum":["one","many"]},
+              "questions": {
+                "items": {
+                  "properties": {"solution":{"properties":{"kind":{"enum":["one","set"]}}},"choices":{"minItems":2}}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"trueFalse"}},"required":["kind"]},
+          "then": {"properties":{"questions":{"items":{"properties":{"choices":{"minItems":2,"maxItems":2}}}}}}
+        },
+        {
+          "if": {"properties":{"kind":{"const":"matching"}},"required":["kind"]},
+          "then": {"properties":{"questions":{"items":{"properties":{"choices":{"items":{"required":["group"]}}}}}}}
+        },
+        {
+          "if": {"properties":{"input":{"const":"one"}},"required":["input"]},
+          "then": {
+            "properties": {"questions":{"items":{"properties":{"solution":{"properties":{"kind":{"const":"one"}}}}}}}
+          }
+        },
+        {
+          "if": {"properties":{"input":{"const":"many"}},"required":["input"]},
+          "then": {
+            "properties": {"questions":{"items":{"properties":{"solution":{"properties":{"kind":{"const":"set"}}}}}}}
+          }
+        },
+        {
+          "if": {"properties":{"input":{"enum":["speech","sign","performance"]}},"required":["input"]},
+          "then": {"properties":{"requiresObservation":{"const":true}}}
+        },
+        {
+          "if": {"properties":{"kind":{"const":"tableSelect"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "questions": {
+                "items": {
+                  "properties": {
+                    "choices": {"items":{"required":["anchor"],"properties":{"anchor":{"required":["row","column"]}}}}
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"kind":{"const":"diagramSelect"}},"required":["kind"]},
+          "then": {
+            "properties": {
+              "questions": {
+                "items": {
+                  "properties": {"choices":{"items":{"required":["anchor"],"properties":{"anchor":{"required":["nodeId"]}}}}}
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"evaluation":{"const":"automatic"}},"required":["evaluation"]},
+          "then": {
+            "properties": {
+              "policy": {"properties":{"scoring":{"enum":["exact","unscored"]}}},
+              "questions": {
+                "items": {"properties":{"solution":{"properties":{"kind":{"enum":["one","set","order","pairs","text"]}}}}}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties":{"evaluation":{"const":"rubric"}},"required":["evaluation"]},
+          "then": {
+            "properties": {
+              "policy": {"properties":{"scoring":{"enum":["rubric","unscored"]}}},
+              "questions": {"items":{"properties":{"solution":{"properties":{"kind":{"enum":["rubric"]}}}}}}
+            }
+          }
+        },
+        {
+          "if": {"properties":{"evaluation":{"const":"human"}},"required":["evaluation"]},
+          "then": {
+            "properties": {
+              "policy": {"properties":{"scoring":{"enum":["human","unscored"]}}},
+              "questions": {"items":{"properties":{"solution":{"properties":{"kind":{"enum":["rubric"]}}}}}}
+            }
+          }
+        },
+        {
+          "if": {"properties":{"evaluation":{"const":"self"}},"required":["evaluation"]},
+          "then": {
+            "properties": {
+              "policy": {"properties":{"scoring":{"enum":["self","unscored"]}}},
+              "questions": {"items":{"properties":{"solution":{"properties":{"kind":{"enum":["rubric"]}}}}}}
+            }
+          }
+        },
+        {
+          "if": {"properties":{"policy":{"properties":{"scoring":{"const":"unscored"}}}}},
+          "then": {"properties":{"questions":{"items":{"properties":{"points":{"const":0}}}}}}
+        }
+      ]
+    },
+    "band": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "score": {"$ref":"#/$defs/count","description":"Rubric scale value."},
+        "descriptor": {"$ref":"#/$defs/text","description":"Observable level-relative anchor."}
+      },
+      "required": ["score","descriptor"]
+    },
+    "rubric": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/rubricId","description":"Stable rubric dimension ID."},
+        "dimension": {"$ref":"#/$defs/text","description":"Educational dimension judged."},
+        "bands": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/band"},
+          "minItems": 1,
+          "description": "Distinct ordered numeric anchors."
+        },
+        "minimum": {"$ref":"#/$defs/count","description":"Minimum passing score if prescribed."},
+        "evidence": {"$ref":"#/$defs/text","description":"Required evidence and support conditions."},
+        "unobserved": {"const":"notAssessed","description":"Missing evidence receives no numeric score."}
+      },
+      "required": ["id","dimension","bands","evidence","unobserved"]
+    },
+    "criterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "$ref": "#/$defs/text",
+          "description": "Full rule with required conjunctions, mode, thresholds and permitted support."
+        },
+        "activityIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/activityId"},
+          "uniqueItems": true,
+          "description": "Activities supplying this pool or judgement."
+        },
+        "questionIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/questionId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Exact pool when only some questions in the listed activities count."
+        },
+        "rubricIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/rubricId"},
+          "uniqueItems": true,
+          "description": "Applicable dimensions."
+        },
+        "minimumCorrect": {"$ref":"#/$defs/count","description":"Minimum essential decisions correct."},
+        "outOf": {"$ref":"#/$defs/positive","description":"Number of scored decisions in this pool."},
+        "minimumFraction": {
+          "$ref": "#/$defs/fraction",
+          "description": "Relative minimum when given as a fraction, rounded up for discrete decisions."
+        }
+      },
+      "required": ["description","activityIds","rubricIds"],
+      "dependentRequired": {"minimumCorrect":["outOf"],"outOf":["minimumCorrect"]}
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "objectiveIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/objectiveId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Objectives sampled by this plan."
+        },
+        "activityIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/activityId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Assessment or self-check activities, whose required flags govern participation."
+        },
+        "rubrics": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/rubric"},
+          "description": "Reusable dimensions and level-specific score anchors."
+        },
+        "conditions": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/text"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Permitted assistance, input, support, evaluator and performance conditions."
+        },
+        "criteria": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/criterion"},
+          "minItems": 1,
+          "description": "All relevant completion or advancement rules."
+        },
+        "remediation": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/text"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Targeted feedback, practice and equivalent retest."
+        },
+        "review": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/text"},
+          "uniqueItems": true,
+          "description": "Review requirements and timing."
+        },
+        "limitations": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/text"},
+          "uniqueItems": true,
+          "description": "Limits of evidence under this plan, including unobservable modes."
+        }
+      },
+      "required": ["objectiveIds","activityIds","rubrics","conditions","criteria","remediation","review","limitations"]
+    },
+    "synthesis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": {"$ref":"#/$defs/span","description":"Plain text to be spoken."},
+        "variety": {"$ref":"#/$defs/lang","description":"Requested voice language and variety."},
+        "deliveryNotes": {
+          "$ref": "#/$defs/text",
+          "description": "Pacing, pauses and intelligibility requirements independent of provider."
+        }
+      },
+      "required": ["text","variety","deliveryNotes"]
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/resourceId","description":"Local resource identity."},
+        "type": {
+          "enum": [
+            "image",
+            "illustration",
+            "diagram",
+            "audio",
+            "pronunciation",
+            "video",
+            "signedVideo",
+            "listeningPassage",
+            "scenario",
+            "visualization",
+            "tts"
+          ],
+          "description": "Educational media category."
+        },
+        "delivery": {
+          "enum": ["companion","external","inline","synthetic","unavailable"],
+          "description": "Storage or representation branch."
+        },
+        "format": {
+          "$ref": "#/$defs/text",
+          "description": "Actual media type for files or links, text/plain for inline, text/tts for synthesis."
+        },
+        "path": {"$ref":"#/$defs/path","description":"Safe path relative to the JSON file."},
+        "url": {"$ref":"#/$defs/url","description":"Verified public HTTPS source."},
+        "checkedOn": {"$ref":"#/$defs/date","description":"Date external access and content were checked."},
+        "inlineText": {"$ref":"#/$defs/span","description":"Complete locally supplied plain-text stimulus."},
+        "synthesis": {"$ref":"#/$defs/synthesis","description":"Declarative speech specification, distinct from a recording."},
+        "language": {"$ref":"#/$defs/lang","description":"Language of the resource when language-bearing."},
+        "purpose": {"$ref":"#/$defs/text","description":"Educational use."},
+        "caption": {"$ref":"#/$defs/text","description":"English caption or concise description."},
+        "accessibility": {
+          "$ref": "#/$defs/text",
+          "description": "Transcript, caption, description, equivalent path or access limitation without premature answers."
+        },
+        "attribution": {"$ref":"#/$defs/text","description":"Actual creator or source, including original material."},
+        "license": {
+          "$ref": "#/$defs/text",
+          "description": "Applicable licensing or permission statement. Required when third-party rights apply."
+        },
+        "availability": {
+          "enum": ["available","verifiedExternal","specificationOnly","missing"],
+          "description": "Checked availability or nature of representation."
+        },
+        "fallbackBlockId": {"$ref":"#/$defs/blockId","description":"Local alternative or explanation of lost function."}
+      },
+      "required": ["id","type","delivery","format","purpose","caption","accessibility","attribution","availability"],
+      "allOf": [
+        {
+          "if": {"properties":{"delivery":{"const":"companion"}},"required":["delivery"]},
+          "then": {"required":["path"],"properties":{"availability":{"const":"available"}}},
+          "else": {"not":{"anyOf":[{"required":["path"]}]}}
+        },
+        {
+          "if": {"properties":{"delivery":{"const":"external"}},"required":["delivery"]},
+          "then": {"required":["url"],"properties":{"availability":{"const":"verifiedExternal"}}},
+          "else": {"not":{"anyOf":[{"required":["url"]}]}}
+        },
+        {
+          "if": {"properties":{"delivery":{"const":"inline"}},"required":["delivery"]},
+          "then": {"required":["inlineText"],"properties":{"availability":{"const":"available"}}},
+          "else": {"not":{"anyOf":[{"required":["inlineText"]}]}}
+        },
+        {
+          "if": {"properties":{"delivery":{"const":"synthetic"}},"required":["delivery"]},
+          "then": {"required":["synthesis"],"properties":{"availability":{"const":"specificationOnly"}}},
+          "else": {"not":{"anyOf":[{"required":["synthesis"]}]}}
+        },
+        {
+          "if": {"properties":{"delivery":{"const":"external"}},"required":["delivery"]},
+          "then": {"required":["checkedOn"]},
+          "else": {"not":{"anyOf":[{"required":["checkedOn"]}]}}
+        },
+        {
+          "if": {"properties":{"delivery":{"const":"unavailable"}},"required":["delivery"]},
+          "then": {"required":["fallbackBlockId"],"properties":{"availability":{"const":"missing"}}}
+        },
+        {
+          "if": {"properties":{"delivery":{"const":"synthetic"}},"required":["delivery"]},
+          "then": {"required":["language"],"properties":{"type":{"const":"tts"},"format":{"const":"text/tts"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"tts"}},"required":["type"]},
+          "then": {"properties":{"delivery":{"enum":["synthetic","unavailable"]}}}
+        },
+        {
+          "if": {"properties":{"delivery":{"const":"inline"}},"required":["delivery"]},
+          "then": {
+            "properties": {
+              "format": {"const":"text/plain"},
+              "type": {"enum":["scenario","diagram","illustration","visualization"]}
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {"type":{"enum":["audio","pronunciation","signedVideo","listeningPassage","tts"]}},
+            "required": ["type"]
+          },
+          "then": {"required":["language"]}
+        }
+      ]
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/nodeId","description":"Local diagram or extension data point."},
+        "label": {"$ref":"#/$defs/span","description":"Accessible node label or data value."},
+        "role": {"$ref":"#/$defs/text","description":"Semantic role when an extension profile defines one."}
+      },
+      "required": ["id","label"]
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {"$ref":"#/$defs/nodeId","description":"Starting node in this graph."},
+        "to": {"$ref":"#/$defs/nodeId","description":"Ending node in the same graph."},
+        "relation": {"$ref":"#/$defs/text","description":"Directed linguistic, visual or spatial relationship."}
+      },
+      "required": ["from","to","relation"]
+    },
+    "card": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/cardId","description":"Stable flashcard key."},
+        "front": {"$ref":"#/$defs/span","description":"Visible recall cue."},
+        "back": {"$ref":"#/$defs/span","description":"Concealed answer."},
+        "explanation": {"$ref":"#/$defs/text","description":"English explanation after retrieval."},
+        "itemIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/itemId"},
+          "uniqueItems": true,
+          "description": "Practised canonical entries."
+        }
+      },
+      "required": ["id","front","back","explanation","itemIds"]
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {"$ref":"#/$defs/text","description":"Starting state name."},
+        "control": {"$ref":"#/$defs/text","description":"Named learner action available in this state."},
+        "to": {"$ref":"#/$defs/text","description":"Resulting state name."},
+        "effect": {"$ref":"#/$defs/text","description":"Observable educational consequence."}
+      },
+      "required": ["from","control","to","effect"]
+    },
+    "textData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "markdown": {
+          "$ref": "#/$defs/span",
+          "description": "Rich instructional explanation in the designated safe Markdown subset."
+        }
+      },
+      "required": ["markdown"]
+    },
+    "inventoryData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "collection": {
+          "enum": ["words","expressions"],
+          "description": "Render the complete named new inventory, preserving its source order."
+        }
+      },
+      "required": ["collection"]
+    },
+    "tableData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "headers": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/span"},
+          "minItems": 1,
+          "description": "Column headings in display order."
+        },
+        "rows": {
+          "type": "array",
+          "items": {"type":"array","items":{"$ref":"#/$defs/span"},"minItems":1},
+          "minItems": 1,
+          "description": "Data rows in order. Each row must match the width of the headers."
+        }
+      },
+      "required": ["headers","rows"]
+    },
+    "examplesData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "exampleIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/exampleId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Ordered examples, utterances, passage segments or annotations from the authoritative bank."
+        }
+      },
+      "required": ["exampleIds"]
+    },
+    "diagramData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nodes": {"type":"array","items":{"$ref":"#/$defs/node"},"minItems":1,"description":"Entities in the diagram."},
+        "edges": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/edge"},
+          "description": "Directed relationships among those entities."
+        }
+      },
+      "required": ["nodes","edges"]
+    },
+    "mediaData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "resourceIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/resourceId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Ordered stimuli or media with their accessibility information."
+        }
+      },
+      "required": ["resourceIds"]
+    },
+    "disclosureData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {"$ref":"#/$defs/span","description":"Visible control label or prompt."},
+        "content": {"$ref":"#/$defs/span","description":"Revealed Markdown explanation or answer."},
+        "initial": {"enum":["collapsed","expanded"],"description":"Initial visibility."},
+        "trigger": {"enum":["onRequest","afterAttempt"],"description":"When opening is permitted."},
+        "reversible": {"$ref":"#/$defs/flag","description":"Whether it can be closed again."}
+      },
+      "required": ["label","content","initial","trigger","reversible"],
+      "allOf": [
+        {
+          "if": {"properties":{"trigger":{"const":"afterAttempt"}},"required":["trigger"]},
+          "then": {"properties":{"initial":{"const":"collapsed"}}}
+        }
+      ]
+    },
+    "cardsData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cards": {"type":"array","items":{"$ref":"#/$defs/card"},"minItems":1,"description":"Ordered front/back records."},
+        "initial": {"const":"front","description":"Cue initially visible."},
+        "reveal": {"const":"afterAttempt","description":"Require a recall attempt first."},
+        "retry": {"const":"unlimited","description":"Allow another attempt."}
+      },
+      "required": ["cards","initial","reveal","retry"]
+    },
+    "activityData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "activityIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/activityId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Perform the referenced activities in this order."
+        }
+      },
+      "required": ["activityIds"]
+    },
+    "extensionData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "extensionId": {"$ref":"#/$defs/extensionId","description":"Registered extension identity."},
+        "version": {"$ref":"#/$defs/version","description":"Exact approved extension profile revision."},
+        "description": {"$ref":"#/$defs/text","description":"Distinct educational purpose and profile identity."},
+        "data": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/node"},
+          "minItems": 1,
+          "description": "Labeled content items with profile-defined roles."
+        },
+        "relationships": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/edge"},
+          "description": "Visual or linguistic relations among these items."
+        },
+        "states": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/text"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Exhaustive state names."
+        },
+        "initialState": {"$ref":"#/$defs/text","description":"One of the declared states."},
+        "transitions": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/transition"},
+          "description": "Learner controls, guards implicit in from, and resulting states."
+        },
+        "answerValidation": {
+          "$ref": "#/$defs/text",
+          "description": "Behavior equivalent to standard keys or explicit absence of scoring."
+        },
+        "activityIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/activityId"},
+          "uniqueItems": true,
+          "description": "Core representations of all scored tasks."
+        },
+        "resourceIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/resourceId"},
+          "uniqueItems": true,
+          "description": "Required resource dependencies."
+        },
+        "completion": {"$ref":"#/$defs/text","description":"Observable completion requirements."}
+      },
+      "required": [
+        "extensionId",
+        "version",
+        "description",
+        "data",
+        "relationships",
+        "states",
+        "initialState",
+        "transitions",
+        "answerValidation",
+        "activityIds",
+        "resourceIds",
+        "completion"
+      ]
+    },
+    "object": {"type":"object"},
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/blockId","description":"Stable block identity."},
+        "type": {
+          "enum": [
+            "text",
+            "inventoryTable",
+            "table",
+            "examples",
+            "diagram",
+            "media",
+            "disclosure",
+            "flashcards",
+            "activity",
+            "extension"
+          ],
+          "description": "Registered family selecting the data schema."
+        },
+        "componentVersion": {"const":"1.0.0","description":"Core family envelope edition."},
+        "subject": {
+          "enum": [
+            "inventory",
+            "definition",
+            "grammar",
+            "rule",
+            "exception",
+            "observation",
+            "usage",
+            "mistake",
+            "comparison",
+            "overview",
+            "summary",
+            "supplement",
+            "conjugation",
+            "declension",
+            "parallelTranslation",
+            "example",
+            "annotation",
+            "dialogue",
+            "reading",
+            "wordFormation",
+            "syntax",
+            "pronunciation",
+            "listening",
+            "scenario",
+            "mediation",
+            "assessment",
+            "illustration"
+          ],
+          "description": "Educational classification independent of family."
+        },
+        "title": {"$ref":"#/$defs/text","description":"Meaningful heading when appropriate."},
+        "purpose": {"$ref":"#/$defs/text","description":"What this element teaches or elicits."},
+        "language": {"$ref":"#/$defs/lang","description":"Principal language; individual spans identify language changes."},
+        "itemIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/itemId"},
+          "uniqueItems": true,
+          "description": "Assigned and reviewed canonical entries actually treated."
+        },
+        "objectiveIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/objectiveId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Objectives served."
+        },
+        "required": {"$ref":"#/$defs/flag","description":"Whether this block is required for module completion."},
+        "dependsOn": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/blockId"},
+          "uniqueItems": true,
+          "description": "Earlier prerequisite blocks."
+        },
+        "accessText": {
+          "$ref": "#/$defs/text",
+          "description": "Usable linear equivalent, preserving meaningful relations and answer withholding."
+        },
+        "completion": {
+          "$ref": "#/$defs/text",
+          "description": "Study or interaction condition without asserting learner achievement."
+        },
+        "data": {"$ref":"#/$defs/object","description":"Closed content object chosen by type."}
+      },
+      "required": [
+        "id",
+        "type",
+        "componentVersion",
+        "subject",
+        "purpose",
+        "language",
+        "itemIds",
+        "objectiveIds",
+        "required",
+        "dependsOn",
+        "accessText",
+        "completion",
+        "data"
+      ],
+      "allOf": [
+        {
+          "if": {"properties":{"type":{"const":"text"}},"required":["type"]},
+          "then": {"properties":{"data":{"$ref":"#/$defs/textData"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"inventoryTable"}},"required":["type"]},
+          "then": {"properties":{"data":{"$ref":"#/$defs/inventoryData"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"table"}},"required":["type"]},
+          "then": {"properties":{"data":{"$ref":"#/$defs/tableData"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"examples"}},"required":["type"]},
+          "then": {"properties":{"data":{"$ref":"#/$defs/examplesData"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"diagram"}},"required":["type"]},
+          "then": {"properties":{"data":{"$ref":"#/$defs/diagramData"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"media"}},"required":["type"]},
+          "then": {"properties":{"data":{"$ref":"#/$defs/mediaData"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"disclosure"}},"required":["type"]},
+          "then": {"properties":{"data":{"$ref":"#/$defs/disclosureData"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"flashcards"}},"required":["type"]},
+          "then": {"properties":{"data":{"$ref":"#/$defs/cardsData"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"activity"}},"required":["type"]},
+          "then": {"properties":{"data":{"$ref":"#/$defs/activityData"}}}
+        },
+        {
+          "if": {"properties":{"type":{"const":"extension"}},"required":["type"]},
+          "then": {"properties":{"data":{"$ref":"#/$defs/extensionData"}}}
+        }
+      ]
+    },
+    "section": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/sectionId","description":"Stable section ID."},
+        "role": {
+          "enum": ["newInventory","concepts","explanation","examples","practice","assessment","review","supplement"],
+          "description": "Instructional function or assessment/review/supplement role."
+        },
+        "title": {"$ref":"#/$defs/text","description":"Reader-facing title."},
+        "blockIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/blockId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Primary teaching order in this section."
+        }
+      },
+      "required": ["id","role","title","blockIds"]
+    },
+    "studySet": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref":"#/$defs/setId","description":"Stable subset ID with no independent curriculum allocation."},
+        "title": {"$ref":"#/$defs/text","description":"Purpose of the set."},
+        "blockIds": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/blockId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Ordered study blocks for a manageable sitting."
+        }
+      },
+      "required": ["id","title","blockIds"]
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "itemId": {"$ref":"#/$defs/itemId","description":"Every new word or expression has one coverage record."},
+        "demonstration": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/evidenceId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Unambiguous meaning demonstration."
+        },
+        "comprehension": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/questionId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Contextual comprehension opportunity."
+        },
+        "production": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/questionId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Supported contextual retrieval or production."
+        },
+        "situation": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/evidenceId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Relevant communicative situation."
+        },
+        "model": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/evidenceId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Natural situated expression model."
+        },
+        "promptedResponse": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/questionId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Prompted communicative response."
+        },
+        "mixedRetrieval": {
+          "type": "array",
+          "items": {"$ref":"#/$defs/questionId"},
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Later distinct mixed retrieval opportunity."
+        }
+      },
+      "required": ["itemId"],
+      "if": {"properties":{"itemId":{"$ref":"#/$defs/wordId"}}},
+      "then": {
+        "required": ["demonstration","comprehension","production"],
+        "not": {
+          "anyOf": [
+            {"required":["situation"]},
+            {"required":["model"]},
+            {"required":["promptedResponse"]},
+            {"required":["mixedRetrieval"]}
+          ]
+        }
+      },
+      "else": {
+        "required": ["situation","model","promptedResponse","mixedRetrieval"],
+        "not": {"anyOf":[{"required":["demonstration"]},{"required":["comprehension"]},{"required":["production"]}]}
+      }
+    }
+  }
+}
