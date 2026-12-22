@@ -21,7 +21,15 @@ Use Node.js 24 (Node 22.12+ on the 22 series also works) and npm. The stack is V
 
 Run the commands from the repository root. On a local machine, open port 3000 during development or port 4173 for a built preview. In Codex Cloud, use an authenticated HTTP preview for the corresponding port when configured. A new checkout includes the source lesson and schema.
 
-On the home page, open **Norwegian**, then **Entering an interaction** under **Pre-A1 · First communicative actions**. The course details specify Bokmål. Browse the five instructional sections and use the audio controls in the relevant examples and practice tasks. The revision number on the lesson page identifies the displayed edition.
+## Study, vocabulary and practice
+
+Open **Norwegian** for the curriculum. Under **Pre-A1 · First communicative actions**, select **Entering an interaction**. Expand **In this module** to jump to a section or a study session. Within a session, **View words** and **View expressions** open the original inventory. **Back to session** returns to the same reading position.
+
+The **Vocabulary** and **Practice** links above the curriculum open independent views. Expand a module to load its inventory or activities. The reader and the course-wide Practice view share the same activity page and in-memory attempts for the current module. Reloading the page or opening another module resets those attempts.
+
+The browser builds these views from the published module JSON. `src/learning.js` resolves the primary sections, study sets, dependencies and activity policies. `src/study.js` renders the reading groups and course resources. `src/work.js` displays the selected activities and unlocks restricted review material. The existing lesson packages and catalogue are the only content sources.
+
+The app serves Google Sans from the bundled Google Fonts Latin and Latin Extended subsets. The [SIL Open Font License](public/fonts/google-sans-OFL.txt) is included in the static build. System fonts cover missing glyphs and scripts.
 
 ## Update educational content
 

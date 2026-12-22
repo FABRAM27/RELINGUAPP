@@ -74,6 +74,8 @@ function addResourceDescription(figure, resource) {
 }
 
 export function media(context, id, { concealed = false } = {}) {
+  if (context.supportAnswerResources?.has(id)) return document.createDocumentFragment();
+  concealed ||= context.supportStimuli?.has(id) ?? false;
   const resource = context.resources.get(id);
   if (!resource) return note("This learning resource is unavailable.");
   const figure = element("figure", "lesson-media");

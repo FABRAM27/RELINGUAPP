@@ -18,7 +18,11 @@ function table(headers, rows, title) {
   const body = node.createTBody();
   for (const row of rows) {
     const record = body.insertRow();
-    for (const cell of row) record.insertCell().append(cell);
+    for (const [index, cell] of row.entries()) {
+      const field = record.insertCell();
+      if (typeof headers[index] === "string") field.dataset.label = headers[index];
+      field.append(cell);
+    }
   }
   wrap.append(node);
   return wrap;
@@ -36,8 +40,7 @@ function formView(context, id, condition) {
   return node;
 }
 
-function inventoryView(context, block) {
-  const { collection } = block.data;
+function inventoryView(context, collection, title) {
   const expressions = collection === "expressions";
   const rows = context.inventory[collection].map((entry) => {
     const reference = element("div", "lesson-reference");
@@ -64,20 +67,24 @@ function inventoryView(context, block) {
   return table(
     [expressions ? "Reference expression" : "Reference word", "Target language", "Usage and grammar"],
     rows,
-    block.title,
+    title,
   );
 }
 
-function reviewedInventory(context, section) {
-  if (!context.inventory.reviewed.length || section.role !== "newInventory") return null;
-  const node = element("div", "lesson-block");
-  node.append(element("h3", "", "Reviewed vocabulary and expressions"));
+function reviewedInventory(context) {
   const rows = context.inventory.reviewed.map((entry) => {
     const forms = element("div");
     for (const id of entry.formIds) forms.append(formView(context, id));
     return [entry.id, entry.meaning, forms, entry.introducedIn];
   });
-  node.append(table(["ID", "Meaning", "Target language", "Introduced in"], rows, "Reviewed vocabulary and expressions"));
+  return table(["ID", "Meaning", "Target language", "Introduced in"], rows, "Reviewed vocabulary and expressions");
+}
+
+export function renderInventory(context, collection, title) {
+  const node = element("div", "lesson-block lesson-block--inventoryTable");
+  node.append(collection === "reviewed"
+    ? reviewedInventory(context)
+    : inventoryView(context, collection, title));
   return node;
 }
 
@@ -230,7 +237,7 @@ function flashcardsView(_, block) {
 
 const renderers = {
   text: (_, block) => prose(block.data.markdown),
-  inventoryTable: inventoryView,
+  inventoryTable: (context, block) => inventoryView(context, block.data.collection, block.title),
   table: (_, block) => table(
     block.data.headers.map((cell) => tagged(cell)),
     block.data.rows.map((row) => row.map((cell) => tagged(cell))),
@@ -245,27 +252,27 @@ const renderers = {
   },
   disclosure: disclosureView,
   flashcards: flashcardsView,
-  activity: (context, block) => {
+  activity: (context, block, activityIds = block.data.activityIds) => {
     const group = element("div");
-    for (const id of block.data.activityIds) group.append(renderActivity(context, id));
+    for (const id of activityIds) group.append(renderActivity(context, id));
     return group;
   },
-  extension: (context, block) => {
+  extension: (context, block, activityIds = block.data.activityIds) => {
     const fallback = element("div");
     fallback.append(note(`Interactive extension unavailable: ${block.data.extensionId}.`));
     fallback.append(element("p", "", block.accessText));
     for (const id of block.data.resourceIds) fallback.append(media(context, id));
-    for (const id of block.data.activityIds) fallback.append(renderActivity(context, id));
+    for (const id of activityIds) fallback.append(renderActivity(context, id));
     return fallback;
   },
 };
 
-function renderBlock(context, id) {
+export function renderBlock(context, id, { activityIds, showTitle = true, anchor = id } = {}) {
   const block = context.blocks.get(id);
   if (!block) return note("This learning block is unavailable.");
   const article = element("article", `lesson-block lesson-block--${block.type}`);
-  if (!context.inFallback) article.id = block.id;
-  if (block.title) {
+  if (!context.inFallback && anchor) article.id = anchor;
+  if (showTitle && block.title) {
     const heading = element("h3", "", block.title);
     heading.lang = block.language;
     heading.dir = "auto";
@@ -275,12 +282,15 @@ function renderBlock(context, id) {
     article.append(note(block.purpose));
   }
   const render = Object.hasOwn(renderers, block.type) && renderers[block.type];
-  article.append(render ? render(context, block) : note("This learning component is unavailable."));
-  if (block.type === "media") article.append(note(block.accessText));
+  article.append(render ? render(context, block, activityIds) : note("This learning component is unavailable."));
+  if (block.type === "media" && !block.data.resourceIds.some((resourceId) =>
+    context.supportAnswerResources?.has(resourceId) || context.supportStimuli?.has(resourceId))) {
+    article.append(note(block.accessText));
+  }
   return article;
 }
 
-export function renderLesson(module, { assetBase, sectionId } = {}) {
+export function createLessonContext(module, { assetBase } = {}) {
   const context = {
     assetBase,
     blocks: indexById(module.blocks),
@@ -293,6 +303,11 @@ export function renderLesson(module, { assetBase, sectionId } = {}) {
     renderFallback: (id) => renderBlock({ ...context, inFallback: true }, id),
     anchoredChoices: (container, controls) => anchoredChoices(context, container, controls),
   };
+  return context;
+}
+
+export function renderLesson(module, { assetBase, sectionId } = {}) {
+  const context = createLessonContext(module, { assetBase });
   const node = element("div", "lesson-sections");
   const all = [...module.sections, ...module.studySets];
   const sections = sectionId ? all.filter(({ id }) => id === sectionId) : module.sections;
@@ -301,8 +316,11 @@ export function renderLesson(module, { assetBase, sectionId } = {}) {
     region.id = section.id;
     region.append(element("h2", "", section.title));
     for (const id of section.blockIds) region.append(renderBlock(context, id));
-    const reviewed = reviewedInventory(context, section);
-    if (reviewed) region.append(reviewed);
+    if (section.role === "newInventory" && context.inventory.reviewed.length) {
+      const reviewed = renderInventory(context, "reviewed");
+      reviewed.prepend(element("h3", "", "Reviewed vocabulary and expressions"));
+      region.append(reviewed);
+    }
     node.append(region);
   }
   if (!sections.length) node.append(note("This lesson section is unavailable."));

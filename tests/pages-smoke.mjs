@@ -9,6 +9,32 @@ const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
 })
 
+async function openDetails(details) {
+  const summary = details.locator(':scope > summary')
+  if (await summary.count() && !await details.evaluate(node => node.open)) await summary.click()
+}
+
+async function openStudyPlayer(page, lesson) {
+  const player = page.locator('audio:visible').first()
+  if (await player.count()) return player
+
+  const inventory = lesson.sections.find(section => section.role === 'newInventory')
+  if (!inventory) return null
+  const section = page.locator(`[id="${inventory.id}"]`)
+  if (await section.count()) await openDetails(section)
+  const tables = lesson.blocks.filter(block =>
+    inventory.blockIds.includes(block.id) && block.type === 'inventoryTable')
+  for (const { id } of tables) {
+    const table = page.locator(`[id="${id}"]`)
+    if (await table.count()) {
+      await openDetails(table)
+      await table.locator('table').waitFor()
+    }
+    if (await player.count()) return player
+  }
+  return null
+}
+
 async function verifySite() {
   const page = await browser.newPage()
   const [response] = await Promise.all([
@@ -45,9 +71,11 @@ async function verifySite() {
   if (!audioPaths.length) return result + ' This module declares no companion audio.'
 
   // Only play recordings offered by the lesson UI. Some recordings are reserved for answer reveal.
-  const player = page.locator('audio').first()
-  if (module.id === 'nb-PRE_A1_U01_L01' && module.revision === 1) await player.waitFor()
-  if (!await player.count()) return result + ' Its opening section contains no audio controls.'
+  const player = await openStudyPlayer(page, lesson)
+  if (module.id === 'nb-PRE_A1_U01_L01' && module.revision === 1) {
+    assert.ok(player, 'The original lesson must offer a recording in its study view')
+  }
+  if (!player) return result + ' Its study view contains no audio controls.'
   const source = await player.evaluate(node => node.src)
   assert.ok(audioPaths.includes(source), 'The player must reference a recording from the published manifest')
   await heading.click()

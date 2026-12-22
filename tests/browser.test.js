@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { createServer } from 'vite';
 import {
   appendixB1,
+  assessmentFixture,
   initialId,
   nextLessonFixture,
   originalLessonPresent,
@@ -22,7 +23,9 @@ import {
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+const courseRoute = '#/courses/nb';
 const lessonRoute = (moduleId) => `#/courses/nb/modules/${moduleId}`;
+const workRoute = (moduleId, section, work) => `${lessonRoute(moduleId)}?section=${section}&work=${work}`;
 const originalPresent = await originalLessonPresent();
 const sectionTitles = [
   'New words and expressions',
@@ -59,6 +62,49 @@ async function visible(locator) {
   await locator.waitFor({ state: 'visible', timeout: 10_000 });
 }
 
+function namedDetails(scope, title) {
+  return scope.getByText(title, { exact: true }).locator('xpath=ancestor-or-self::summary/..');
+}
+
+async function openDetails(details) {
+  const summary = details.locator(':scope > summary');
+  await visible(summary);
+  if (!await details.evaluate((node) => node.open)) await summary.click();
+}
+
+async function openStudyBlock(page, section, block) {
+  await openDetails(page.locator(`details#${section}`));
+  await openDetails(page.locator(`details#${block}`));
+}
+
+async function openCourseLesson(page, title) {
+  const level = namedDetails(page, 'Pre-A1');
+  await openDetails(level);
+  const unit = namedDetails(level, 'First communicative actions');
+  await openDetails(unit);
+  const lesson = namedDetails(unit, title);
+  await openDetails(lesson);
+  return lesson;
+}
+
+async function visibleWork(page, title) {
+  await visible(heading(page, title, 1));
+  const work = page.locator('.lesson-work');
+  await visible(work);
+  return work;
+}
+
+async function workSignature(work) {
+  return work.evaluate((root) => ({
+    decks: root.querySelectorAll('.lesson-flashcards').length,
+    activities: root.querySelectorAll('.lesson-activity').length,
+    questions: Array.from(root.querySelectorAll('fieldset legend'), (legend) => legend.textContent),
+    recordings: Array.from(root.querySelectorAll('audio'), (audio) => audio.getAttribute('src')),
+    expanded: Array.from(root.querySelectorAll('fieldset')).every((question) =>
+      question.getClientRects().length > 0),
+  }));
+}
+
 async function capture(page, name) {
   const path = process.env.RELINGUAPP_SCREENSHOTS;
   if (!path) return;
@@ -75,9 +121,21 @@ function heading(page, name, level) {
 }
 
 async function selectSection(page, title) {
+  await openDetails(namedDetails(page, 'In this module'));
   const nav = page.getByRole('navigation', { name: 'Lesson sections', exact: true });
-  await nav.getByText(title, { exact: true }).click();
-  await visible(heading(page, title, 2));
+  const link = nav.getByRole('link', { name: title, exact: true });
+  const path = await link.getAttribute('href');
+  await link.click();
+  await page.waitForURL((url) => url.hash === path);
+}
+
+async function assertFont(locator) {
+  assert.ok(await locator.evaluate(async (node) => {
+    const style = getComputedStyle(node);
+    if (!style.fontFamily.startsWith('"Google Sans"')) return false;
+    const faces = await document.fonts.load(`${style.fontWeight} ${style.fontSize} "Google Sans"`, 'Bokmål');
+    return faces.some((face) => face.status === 'loaded');
+  }), 'Google Sans must load for the current element');
 }
 
 test('the original authentic lesson works in desktop and mobile Chromium', {
@@ -102,6 +160,7 @@ test('the original authentic lesson works in desktop and mobile Chromium', {
 
   await page.goto(url);
   await visible(heading(page, 'Language courses', 1));
+  await assertFont(heading(page, 'Language courses', 1));
   await capture(page, 'relinguapp-home-desktop');
   const openCourse = page.getByRole('link', { name: 'Open Norwegian course' });
   await openCourse.focus();
@@ -118,22 +177,38 @@ test('the original authentic lesson works in desktop and mobile Chromium', {
   await capture(page, 'relinguapp-course-desktop');
   await lessonLink.click();
   await visible(heading(page, 'Entering an interaction', 1));
+  const outline = namedDetails(page, 'In this module');
+  assert.equal(await outline.evaluate((node) => node.open), false);
+  assert.equal(await namedDetails(page, 'Learning objectives').evaluate((node) => node.open), false);
+  await capture(page, 'relinguapp-lesson-desktop');
+  await page.keyboard.press('Tab');
+  const outlineSummary = outline.locator('summary').first();
+  await outlineSummary.focus();
+  assert.ok(await outlineSummary.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return node.matches(':focus-visible') && style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
+  }));
+  await outlineSummary.press('Enter');
   const nav = page.getByRole('navigation', { name: 'Lesson sections', exact: true });
   const navTitles = (await nav.getByRole('link').allTextContents()).slice(0, sectionTitles.length);
   assert.deepEqual(navTitles, sectionTitles);
 
-  await visible(heading(page, sectionTitles[0], 2));
   const words = page.locator('#b-0002 table');
   const expressions = page.locator('#b-0003 table');
+  assert.equal(await words.isVisible(), false);
+  assert.equal(await expressions.isVisible(), false);
+  await openStudyBlock(page, 'sec-0001', 'b-0002');
   await visible(words);
+  await assertFont(words.locator('td').first());
+  await openStudyBlock(page, 'sec-0001', 'b-0003');
   await visible(expressions);
   assert.equal(await words.locator('tbody tr').count(), 60);
   assert.equal(await expressions.locator('tbody tr').count(), 5);
+  await openStudyBlock(page, 'sec-0001', 'b-0001');
   await visible(page.locator('#b-0001 strong').first());
   assert.ok(requestedJSON.some((path) => path.endsWith('/catalogue.json')));
   assert.equal(requestedJSON.filter((path) => !path.endsWith('/catalogue.json')).length, 1);
   assert.deepEqual(requestedWav, [], 'recordings should load on demand');
-  await capture(page, 'relinguapp-lesson-desktop');
 
   const audio = page.locator('audio').first();
   await visible(audio);
@@ -149,14 +224,23 @@ test('the original authentic lesson works in desktop and mobile Chromium', {
   await audio.evaluate((player) => player.pause());
 
   await selectSection(page, sectionTitles[1]);
-  await visible(heading(page, 'Reference and person', 3));
-  await visible(heading(page, 'This word, that word', 3));
-  await visible(page.locator('#sec-0002 table').first());
+  const concepts = page.locator('details#sec-0002');
+  const reference = namedDetails(concepts, 'Reference and person');
+  const diagram = namedDetails(concepts, 'This word, that word');
+  await openDetails(reference);
+  await openDetails(diagram);
+  await reference.locator(':scope > summary').press('Space');
+  assert.equal(await reference.evaluate((node) => node.open), false);
+  assert.equal(await diagram.evaluate((node) => node.open), true);
+  await openDetails(namedDetails(concepts, 'Lip and tongue positions for y, u and ø'));
+  await visible(concepts.locator('table').first());
   await selectSection(page, sectionTitles[2]);
-  await visible(heading(page, 'Enter and manage a short exchange', 3));
+  await openDetails(namedDetails(page.locator('#sec-0003'), 'Enter and manage a short exchange'));
   await selectSection(page, sectionTitles[3]);
-  await visible(heading(page, 'Identity, pointing, and answers', 3));
-  await selectSection(page, sectionTitles[4]);
+  await openDetails(namedDetails(page.locator('#sec-0004'), 'Identity, pointing, and answers'));
+
+  await page.goto(url + workRoute(initialId, 'set-0001', 'practice'));
+  await visibleWork(page, 'Practice');
   const card = page.locator('#b-0040');
   await visible(card.getByText('I — The speaker referring to themself', { exact: true }));
   assert.equal(await card.getByText('jeg', { exact: true }).isVisible(), false);
@@ -176,26 +260,34 @@ test('the original authentic lesson works in desktop and mobile Chromium', {
   await visible(choose.getByText(feedback, { exact: true }));
 
   const fill = page.locator('fieldset').filter({ hasText: '___ er klar.' }).first();
+  await assertFont(fill.getByRole('textbox'));
   await fill.getByRole('textbox').fill('Jeg');
   await button(fill, 'Check answer').click();
   await visible(fill.getByText('Jeg identifies the speaker. Er is the present of å være.', { exact: true }));
 
+  await page.goto(url + workRoute(initialId, 'set-0004', 'practice'));
+  await visibleWork(page, 'Practice');
   const manual = page.locator('fieldset').filter({ hasText: 'A new course partner arrives.' }).first();
   assert.equal(await manual.locator('.lesson-model').count(), 0);
+  assert.equal(await manual.locator('audio[src$="/r-0264.wav"]').count(), 0);
   await manual.getByRole('textbox').fill('Hei!');
   await button(manual, 'Review model').click();
   await visible(manual.locator('.lesson-model').getByText('Hei!', { exact: true }));
+  await visible(manual.locator('audio[src$="/r-0264.wav"]'));
   const rubric = manual.locator('.lesson-rubric').first();
-  await visible(rubric.locator('summary'));
-  await rubric.locator('summary').click();
+  await openDetails(rubric);
   await visible(rubric.locator('li').first());
 
+  await page.goto(url + workRoute(initialId, 'set-0005', 'assessment'));
+  const assessment = await visibleWork(page, 'Assessment');
   const completion = page.locator('#b-0072');
   const submit = button(completion, 'Submit responses');
   await submit.click();
   await visible(completion.getByText('Complete each response before submitting.', { exact: true }));
   const { module } = await readInitialPackage();
   const questions = module.activities.find(({ id }) => id === 'a-0025').questions;
+  const criterion = module.assessment.criteria.find(({ activityIds }) => activityIds.includes('a-0025'));
+  assert.equal(await completion.getByText(criterion.description, { exact: true }).count(), 0);
   for (const question of questions) {
     const correct = question.choices.find(({ id }) => id === question.solution.keys[0]);
     const card = completion.getByRole('group', { name: question.prompt.value, exact: true });
@@ -204,9 +296,23 @@ test('the original authentic lesson works in desktop and mobile Chromium', {
   assert.equal(await completion.locator('.lesson-model').count(), 0);
   await submit.click();
   await visible(completion.getByText('Score 10/10', { exact: true }));
+  await visible(completion.getByText(criterion.description, { exact: true }));
   assert.equal(await completion.locator('.lesson-model').count(), questions.length);
   assert.equal(await submit.isEnabled(), false);
-  await capture(page, 'relinguapp-practice-desktop');
+  assert.equal(await page.locator('#b-0076 fieldset').count(), 0);
+  assert.equal(await page.locator('#b-0077 fieldset').count(), 0);
+  const encounter = page.locator('#b-0073');
+  await encounter.getByRole('checkbox', { name: 'No observable evidence available' }).check();
+  await button(encounter, 'Submit responses').click();
+  assert.equal(await page.locator('#b-0076 fieldset').count(), 0);
+  const written = page.locator('#b-0074');
+  await written.getByRole('textbox').fill('Nora\nspørsmål\nJeg skriver.');
+  await button(written, 'Submit responses').click();
+  await visible(heading(assessment, 'Retry', 3));
+  assert.equal(await assessment.locator('.lesson-activity').count(), 5);
+  assert.equal(await assessment.locator('fieldset').count(), 23);
+  assert.equal(await page.locator('#b-0076 .lesson-model, #b-0077 .lesson-model').count(), 0);
+  await capture(page, 'relinguapp-assessment-desktop');
   assert.deepEqual(errors, [], 'no unexpected console or page errors');
 
   const mobile = await browser.newPage({
@@ -217,7 +323,7 @@ test('the original authentic lesson works in desktop and mobile Chromium', {
   });
   await mobile.goto(url + lessonRoute(initialId));
   await visible(heading(mobile, 'Entering an interaction', 1));
-  await visible(heading(mobile, sectionTitles[0], 2));
+  assert.equal(await mobile.locator('#b-0002 table').isVisible(), false);
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     'the mobile page should fit its viewport');
   await capture(mobile, 'relinguapp-lesson-mobile');
@@ -229,13 +335,172 @@ test('the original authentic lesson works in desktop and mobile Chromium', {
 
   await page.route('**/*.wav', (route) => route.abort('failed'));
   await page.goto(url + lessonRoute(initialId));
-  await visible(heading(page, sectionTitles[0], 2));
+  await page.reload();
+  await visible(heading(page, 'Entering an interaction', 1));
+  await openStudyBlock(page, 'sec-0001', 'b-0002');
   const failingAudio = page.locator('audio').first();
+  await visible(failingAudio);
   await failingAudio.evaluate((player) => player.play().catch(() => {}));
   await visible(page.getByRole('status').filter({ hasText: 'Playback failed.' }).first());
 });
 
-test('Appendix B1 illustrates disclosure and safe Markdown', {
+test('session, vocabulary, and practice routes share the authentic course records', {
+  timeout: 90_000,
+  skip: !originalPresent && 'The original lesson revision is absent from the checkout.',
+}, async (t) => {
+  const options = await temporaryPublication(t, { authentic: true });
+  await publish(options);
+  const { browser, url } = await browserSetup(t, options);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const { module } = await readInitialPackage();
+  const sampleSessions = [
+    { vocabulary: 'words', work: 'practice', decks: 2, activities: 5, questions: 38 },
+    { vocabulary: 'words', work: 'practice', decks: 2, activities: 4, questions: 44 },
+    { vocabulary: 'words', work: 'practice', decks: 2, activities: 4, questions: 38 },
+    { vocabulary: 'expressions', work: 'practice', decks: 1, activities: 11, questions: 53 },
+    { work: 'assessment', decks: 0, activities: 5, questions: 23 },
+  ];
+
+  await page.goto(url + courseRoute);
+  await visible(heading(page, 'Norwegian', 1));
+  const vocabulary = page.getByRole('link', { name: 'Vocabulary', exact: true });
+  const practice = page.getByRole('link', { name: 'Practice', exact: true });
+  await visible(vocabulary);
+  await visible(practice);
+  await visible(heading(page, 'Curriculum', 2));
+  assert.ok(await vocabulary.evaluate((link) => {
+    const h1 = document.querySelector('main h1');
+    const h2 = Array.from(document.querySelectorAll('main h2')).find((title) => title.textContent === 'Curriculum');
+    return Boolean(h1.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING)
+      && Boolean(link.compareDocumentPosition(h2) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }));
+  await vocabulary.click();
+  await visible(heading(page, 'Vocabulary', 1));
+  const entry = await openCourseLesson(page, module.meta.originalTitle);
+  const words = namedDetails(entry, 'Words');
+  const expressions = namedDetails(entry, 'Expressions');
+  await openDetails(words);
+  await openDetails(expressions);
+  await visible(words.locator('tbody tr').first());
+  await visible(expressions.locator('tbody tr').first());
+  const wordRows = await words.locator('tbody tr').allTextContents();
+  const expressionRows = await expressions.locator('tbody tr').allTextContents();
+  assert.equal(wordRows.length, 60);
+  assert.equal(expressionRows.length, 5);
+  const forms = new Map(module.inventory.forms.map((form) => [form.id, form]));
+  const resources = new Map(module.resources.map((resource) => [resource.id, resource]));
+  for (const [table, entries] of [[words, module.inventory.words], [expressions, module.inventory.expressions]]) {
+    const expected = entries.flatMap((entry) => entry.realizations.map(({ formId }) => forms.get(formId)));
+    assert.deepEqual(await table.locator('.lesson-form .lesson-target').allTextContents(),
+      expected.map((form) => form.representation.value));
+    const recordings = await table.locator('audio').evaluateAll((players, moduleId) =>
+      players.map((player) => new URL(player.src).pathname.split(`/${moduleId}/`).at(-1)), initialId);
+    assert.deepEqual(recordings, expected.flatMap((form) =>
+      form.resourceIds.map((id) => resources.get(id).path)));
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await capture(page, 'relinguapp-vocabulary-desktop');
+
+  await page.goto(url + lessonRoute(initialId) + '?section=set-0001&block=b-0001');
+  await visible(page.locator('details#set-0001[open] details#set-0001-b-0001[open] strong').first());
+
+  let fromSession;
+  for (const [index, sample] of sampleSessions.entries()) {
+    const session = module.studySets[index];
+    const sessionBlocks = session.blockIds.map((id) => module.blocks.find((block) => block.id === id));
+    const activities = sessionBlocks.flatMap(({ data }) => data.activityIds ?? []);
+    const sourceQuestions = activities.reduce((count, id) => count
+      + module.activities.find((activity) => activity.id === id).questions.length, 0);
+    assert.equal(sessionBlocks.filter((block) => block.type === 'flashcards').length, sample.decks);
+    assert.equal(activities.length, sample.activities);
+    assert.equal(sourceQuestions, sample.questions);
+
+    const sessionPath = `${lessonRoute(initialId)}?section=${session.id}`;
+    await page.goto(url + sessionPath);
+    if (sample.vocabulary) {
+      const reading = page.locator(`details#${session.id}[open]`);
+      await visible(reading);
+      const wordsLink = reading.getByRole('link', { name: `View ${sample.vocabulary}`, exact: true });
+      await visible(wordsLink);
+      assert.equal(await reading.locator('.lesson-table').count(), 0);
+      await wordsLink.scrollIntoViewIfNeeded();
+      const readingPosition = await wordsLink.evaluate((link) => link.getBoundingClientRect().top);
+      await wordsLink.click();
+      const vocabularyId = sample.vocabulary === 'words' ? 'b-0002' : 'b-0003';
+      const table = page.locator(`#${vocabularyId} table`);
+      await visible(table);
+      const originalRows = sample.vocabulary === 'words' ? wordRows : expressionRows;
+      assert.deepEqual(await table.locator('tbody tr').allTextContents(), originalRows);
+      await page.getByRole('link', { name: 'Back to session', exact: true }).click();
+      await page.waitForURL((address) => address.hash === sessionPath);
+      await visible(wordsLink);
+      await page.waitForFunction(({ id, position }) => {
+        const link = document.activeElement;
+        return link?.matches('.inventory-link') && link.closest('details.session')?.id === id
+          && Math.abs(link.getBoundingClientRect().top - position) < 3;
+      }, { id: session.id, position: readingPosition });
+      assert.equal(await page.locator('.lesson-work fieldset').count(), 0);
+      const workLink = reading.getByRole('link', { name: 'Practice', exact: true });
+      await visible(workLink);
+      await workLink.click();
+    }
+
+    const work = await visibleWork(page, sample.work === 'assessment' ? 'Assessment' : 'Practice');
+    const signature = await workSignature(work);
+    assert.equal(signature.decks, sample.decks);
+    assert.equal(signature.activities, sample.work === 'assessment' ? 3 : sample.activities);
+    assert.equal(signature.questions.length, sample.work === 'assessment' ? 12 : sample.questions);
+    assert.equal(signature.expanded, true);
+    assert.equal(await work.locator('.lesson-model, .lesson-flashcard-answer').count(), 0);
+    assert.equal(await page.locator('#b-0004 .lesson-prose').count(), 0);
+    if (index === 0) {
+      fromSession = signature;
+      await page.goBack();
+      await visible(page.locator(`details#${session.id}[open]`));
+      await page.goForward();
+      assert.deepEqual(await workSignature(await visibleWork(page, 'Practice')), fromSession);
+    }
+  }
+
+  await page.goto(url + courseRoute + '/practice');
+  await visible(heading(page, 'Practice', 1));
+  const lesson = await openCourseLesson(page, module.meta.originalTitle);
+  const assessmentSession = namedDetails(lesson, module.studySets[4].title);
+  await openDetails(assessmentSession);
+  await visible(assessmentSession.getByRole('link', { name: 'Assessment', exact: true }));
+  const firstSession = namedDetails(lesson, module.studySets[0].title);
+  await openDetails(firstSession);
+  await firstSession.getByRole('link', { name: 'Practice', exact: true }).click();
+  assert.deepEqual(await workSignature(await visibleWork(page, 'Practice')), fromSession);
+  await page.getByRole('link', { name: 'Back to practice list', exact: true }).first().click();
+  await visible(heading(page, 'Practice', 1));
+  await visible(namedDetails(page, 'Pre-A1').locator('summary').first());
+
+  const mobile = await browser.newPage({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+  });
+  await mobile.goto(url + lessonRoute(initialId) + '?section=set-0001');
+  await visible(mobile.locator('details#set-0001[open]'));
+  await mobile.locator('#set-0001 .inventory-link').click();
+  const mobileTable = mobile.locator('#b-0002 .lesson-table-scroll');
+  await visible(mobileTable);
+  assert.ok(await mobileTable.evaluate((node) => node.scrollWidth <= node.clientWidth));
+  await mobile.getByRole('link', { name: 'Back to session' }).click();
+  await visible(mobile.locator('#set-0001 .inventory-link:focus'));
+  await mobile.locator('details#set-0001').getByRole('link', { name: 'Practice', exact: true }).click();
+  assert.deepEqual(await workSignature(await visibleWork(mobile, 'Practice')), fromSession);
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await capture(mobile, 'relinguapp-practice-mobile');
+  await mobile.goto(url + courseRoute + '/practice');
+  await visible(heading(mobile, 'Practice', 1));
+  const mobileLesson = await openCourseLesson(mobile, module.meta.originalTitle);
+  const mobileSession = namedDetails(mobileLesson, module.studySets[0].title);
+  await openDetails(mobileSession);
+  await mobileSession.getByRole('link', { name: 'Practice', exact: true }).click();
+  assert.deepEqual(await workSignature(await visibleWork(mobile, 'Practice')), fromSession);
+});
+
+test('Appendix B1 illustrates disclosure, safe Markdown, and concealed model audio', {
   timeout: 60_000,
 }, async (t) => {
   const options = await temporaryPublication(t);
@@ -275,6 +540,29 @@ test('Appendix B1 illustrates disclosure and safe Markdown', {
   await anchoredQuestion.getByRole('radio', { name: 'A', exact: true }).check();
   await button(anchoredQuestion, 'Check answer').click();
   await visible(anchoredQuestion.getByText('A appears under Start.', { exact: true }));
+
+  // An answer resource can be referenced both by a support block and by its question.
+  const { module } = await technicalLesson();
+  const audio = module.resources[0];
+  fixture.resources[0] = audio;
+  fixture.activities[0].questions[0].modelResourceIds = [audio.id];
+  await page.evaluate(async (lesson) => {
+    const { renderWork } = await import('/src/work.js');
+    document.body.replaceChildren(renderWork(lesson, {
+      kind: 'practice',
+      activityIds: ['a-0001'],
+      entries: [
+        { blockId: 'b-0004', requires: [] },
+        { blockId: 'b-0008', activityIds: ['a-0001'], requires: [] },
+      ],
+    }, { assetBase: new URL('content/', location.href).href }));
+  }, fixture);
+  await visible(anchoredQuestion);
+  assert.equal(await page.locator('audio').count(), 0);
+  await anchoredQuestion.getByRole('radio', { name: 'A', exact: true }).check();
+  await button(anchoredQuestion, 'Check answer').click();
+  await visible(anchoredQuestion.locator('audio'));
+  assert.equal(await page.locator('audio').count(), 1);
 });
 
 test('another package and a revised module use the same navigation after a fresh build', {
@@ -284,10 +572,26 @@ test('another package and a revised module use the same navigation after a fresh
   await publish(options);
   const { module, files } = await technicalLesson();
   const second = nextLessonFixture(module);
+  second.inventory.reviewed.push({
+    id: module.inventory.words[0].id,
+    meaning: module.inventory.words[0].meaning,
+    introducedIn: module.meta.universalModuleId,
+    formIds: [second.inventory.forms[0].id],
+  });
   const revised = revisedLessonFixture(module, files);
   const nb = join(options.lessonsRoot, 'nb');
   await writeFixtureArchive(join(nb, `${secondId}.zip`), second, files);
   await writeFixtureArchive(join(nb, `${initialId}.zip`), revised.module, revised.files);
+  const checkpoint = await assessmentFixture({
+    level: 'PRE_A1', unitId: 'PRE_A1_U01', moduleType: 'unitCheckpoint',
+    prerequisites: [second.meta.universalModuleId],
+  });
+  const exit = await assessmentFixture({
+    level: 'A1', moduleType: 'levelExit', prerequisites: [checkpoint.meta.universalModuleId],
+  });
+  for (const fixture of [checkpoint, exit]) {
+    await writeFile(join(nb, `${fixture.meta.moduleId}.json`), JSON.stringify(fixture));
+  }
   await publish(options);
 
   const { browser, url } = await browserSetup(t, options);
@@ -296,6 +600,7 @@ test('another package and a revised module use the same navigation after a fresh
   await visible(heading(page, revised.module.meta.originalTitle, 1));
   await visible(page.getByText(/Revision\s+2/i).first());
   const expectedAudio = page.locator('audio[src$="/fixture-replacement.wav"]');
+  await openStudyBlock(page, 'sec-0001', 'b-0009');
   await visible(expectedAudio.first());
 
   await page.goto(url + '#/courses/nb');
@@ -304,4 +609,55 @@ test('another package and a revised module use the same navigation after a fresh
   await secondLink.click();
   await visible(heading(page, second.meta.originalTitle, 1));
   assert.ok(page.url().endsWith(lessonRoute(secondId)));
+
+  await page.goto(url + courseRoute + '/vocabulary');
+  await visible(heading(page, 'Vocabulary', 1));
+  const revisedInventory = await openCourseLesson(page, revised.module.meta.originalTitle);
+  const revisedWords = namedDetails(revisedInventory, 'Words');
+  await openDetails(revisedWords);
+  await visible(revisedWords.locator('audio[src$="/fixture-replacement.wav"]'));
+  const secondInventory = await openCourseLesson(page, second.meta.originalTitle);
+  const newWords = namedDetails(secondInventory, 'Words');
+  await openDetails(newWords);
+  const reviewed = namedDetails(secondInventory, 'Previously introduced');
+  await openDetails(reviewed);
+  await visible(newWords.locator('tbody tr').first());
+  await visible(reviewed.locator('tbody tr').first());
+  assert.equal(await newWords.locator('tbody tr').count(), 1);
+  assert.equal(await reviewed.locator('tbody tr').count(), 1);
+  assert.match(await reviewed.locator('tbody tr').first().textContent(), /W000001/);
+
+  await page.goto(url + courseRoute + '/practice');
+  await visible(heading(page, 'Practice', 1));
+  const secondActivities = await openCourseLesson(page, second.meta.originalTitle);
+  const practice = namedDetails(secondActivities, 'Fixture practice');
+  await openDetails(practice);
+  assert.deepEqual(await practice.getByRole('link').allTextContents(), ['Practice', 'Assessment']);
+  await practice.getByRole('link', { name: 'Practice', exact: true }).click();
+  await page.waitForURL((address) => address.hash.startsWith(workRoute(secondId, 'sec-0005', 'practice')));
+  const work = await visibleWork(page, 'Practice');
+  assert.equal((await workSignature(work)).decks, 1);
+  await page.goBack();
+  const refreshedLesson = await openCourseLesson(page, second.meta.originalTitle);
+  const refreshedPractice = namedDetails(refreshedLesson, 'Fixture practice');
+  await openDetails(refreshedPractice);
+  await refreshedPractice.getByRole('link', { name: 'Assessment', exact: true }).click();
+  await page.waitForURL((address) => address.hash.startsWith(workRoute(secondId, 'sec-0005', 'assessment')));
+  const assessment = await visibleWork(page, 'Assessment');
+  assert.ok((await workSignature(assessment)).questions.includes('Which cell gives the start?'));
+
+  await page.goto(url + courseRoute + '/practice');
+  const checkpointEntry = await openCourseLesson(page, checkpoint.meta.originalTitle);
+  await openDetails(namedDetails(checkpointEntry, checkpoint.sections[0].title));
+  await visible(checkpointEntry.getByRole('link', { name: 'Assessment', exact: true }));
+  const level = namedDetails(page, 'A1');
+  await openDetails(level);
+  const exitEntry = namedDetails(level, exit.meta.originalTitle);
+  await openDetails(exitEntry);
+  await openDetails(namedDetails(exitEntry, exit.sections[0].title));
+  await exitEntry.getByRole('link', { name: 'Assessment', exact: true }).click();
+  await page.waitForURL((address) => address.hash.startsWith(
+    workRoute(exit.meta.moduleId, exit.sections[0].id, 'assessment'),
+  ));
+  await visibleWork(page, 'Assessment');
 });

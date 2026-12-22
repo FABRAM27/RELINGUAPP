@@ -12,6 +12,7 @@ const sameSequence = (actual, expected) =>
   actual.length === expected.length && actual.every((value, index) => value === expected[index]);
 
 let selectionGroup = 0;
+const UNASSESSED = Symbol("unassessed");
 
 export function matchesSolution(response, solution) {
   switch (solution.kind) {
@@ -114,8 +115,9 @@ function freeResponse(container, question, activity) {
   return () => attempt.checked ? response.value : null;
 }
 
-function rubricView(rubric) {
+function rubricView(rubric, expanded) {
   const disclosure = element("details", "lesson-rubric");
+  disclosure.open = Boolean(expanded);
   disclosure.append(
     element("summary", "", rubric.dimension),
     note(rubric.evidence),
@@ -129,13 +131,15 @@ function rubricView(rubric) {
 function answerView(context, activity, question, response) {
   const result = element("div", "lesson-answer");
   const automatic = activity.evaluation === "automatic";
-  const correct = automatic && matchesSolution(response, question.solution);
+  const assessed = response !== UNASSESSED;
+  const correct = assessed && automatic && matchesSolution(response, question.solution);
   const points = activity.policy.scoring === "exact" && question.points > 0
     ? ` · ${correct ? question.points : 0}/${question.points}`
     : "";
-  result.append(element("p", "lesson-answer-status", automatic
+  const status = automatic
     ? `${correct ? "Correct" : "Review the answer"}${points}`
-    : "Compare your response with the supplied model"));
+    : "Compare your response with the supplied model";
+  result.append(element("p", "lesson-answer-status", assessed ? status : "Unassessed"));
   if (question.model.value) {
     const model = element("p", "lesson-model");
     model.append(element("strong", "", "Model"), tagged(question.model));
@@ -145,7 +149,7 @@ function answerView(context, activity, question, response) {
     result.append(note("Other models"), list(question.alternatives, (value) => tagged(value)));
   }
   const feedback = automatic && correct ? question.feedback.success : question.feedback.revisit;
-  result.append(element("p", "", feedback));
+  if (assessed) result.append(element("p", "", feedback));
   if (question.feedback.variation) result.append(note(question.feedback.variation));
   if (automatic && Array.isArray(response)) {
     for (const choice of question.choices) {
@@ -164,12 +168,12 @@ function answerView(context, activity, question, response) {
   }
   for (const id of question.solution.rubricIds ?? []) {
     const rubric = context.rubrics.get(id);
-    if (rubric) result.append(rubricView(rubric));
+    if (rubric) result.append(rubricView(rubric, context.expandedWork));
   }
   return result;
 }
 
-function questionView(question, activity, context) {
+function questionView(question, activity, context, onFeedback) {
   const item = element("fieldset", "lesson-question");
   item.append(tagged(question.prompt, "legend"), note(question.action));
   for (const id of question.resourceIds) {
@@ -189,6 +193,16 @@ function questionView(question, activity, context) {
     read = arrangement(controls, question, activity.input);
   } else {
     read = freeResponse(controls, question, activity);
+  }
+  if (activity.policy.reveal === "afterSubmission" &&
+      (activity.requiresObservation || (activity.evaluation === "automatic" && question.resourceIds.length))) {
+    const response = read;
+    const missing = element("input");
+    missing.type = "checkbox";
+    const label = element("label", "lesson-choice");
+    label.append(missing, activity.requiresObservation ? "No observable evidence available" : "Mark this stimulus unassessed");
+    controls.append(label);
+    read = () => missing.checked ? UNASSESSED : response();
   }
   const result = element("div", "lesson-question-result");
   result.setAttribute("aria-live", "polite");
@@ -216,6 +230,7 @@ function questionView(question, activity, context) {
         return;
       }
       submit.disabled = commit(response);
+      if (reveal !== "afterFinalAttempt" || submit.disabled) onFeedback(question.id);
     });
     controls.after(submit);
   }
@@ -233,7 +248,21 @@ export function renderActivity(context, id) {
   for (const resourceId of activity.resourceIds) {
     if (!questionResources.has(resourceId)) node.append(media(context, resourceId));
   }
-  const questions = activity.questions.map((question) => questionView(question, activity, context));
+  const answered = new Set();
+  let completed = false;
+  function complete() {
+    if (completed) return;
+    completed = true;
+    for (const criterion of context.criteria ?? []) {
+      if (criterion.activityIds.includes(activity.id)) node.append(note(criterion.description));
+    }
+    context.onActivityComplete?.(activity.id);
+  }
+  function onFeedback(questionId) {
+    answered.add(questionId);
+    if (answered.size === activity.questions.length) complete();
+  }
+  const questions = activity.questions.map((question) => questionView(question, activity, context, onFeedback));
   for (const { item } of questions) node.append(item);
   if (activity.policy.reveal === "afterSubmission") {
     const status = element("p", "lesson-note");
@@ -248,13 +277,19 @@ export function renderActivity(context, id) {
       const finalized = questions.map(({ commit }, index) => commit(responses[index]));
       submit.disabled = finalized.every(Boolean);
       if (activity.evaluation === "automatic" && activity.policy.scoring === "exact") {
+        const observed = activity.questions.filter((_, index) => responses[index] !== UNASSESSED);
         const score = activity.questions.reduce((total, question, index) =>
-          total + (matchesSolution(responses[index], question.solution) ? question.points : 0), 0);
-        const maximum = activity.questions.reduce((total, { points }) => total + points, 0);
-        status.textContent = `Score ${score}/${maximum}`;
+          total + (responses[index] !== UNASSESSED && matchesSolution(responses[index], question.solution)
+            ? question.points : 0), 0);
+        const maximum = observed.reduce((total, { points }) => total + points, 0);
+        const unassessed = activity.questions.length - observed.length;
+        if (!observed.length) status.textContent = "No responses assessed.";
+        else if (unassessed) status.textContent = `Observed score ${score}/${maximum} · ${unassessed} unassessed`;
+        else status.textContent = `Score ${score}/${maximum}`;
       } else {
         status.textContent = "Responses submitted. Review the models and rubrics above.";
       }
+      complete();
     });
     node.append(submit, status);
   }
