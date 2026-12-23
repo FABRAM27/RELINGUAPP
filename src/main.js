@@ -1,9 +1,12 @@
 import './fonts.css'
 import './styles.css'
 import './lesson.css'
+import './lesson-nav.css'
 import { element } from './lesson-elements.js'
 import { planLesson } from './learning.js'
-import { directWork, renderPracticeList, renderStudy, renderVocabulary, workLabels } from './study.js'
+import { directWork, renderPracticeList, renderReading, renderVocabulary, workLabels } from './study.js'
+import { renderLessonMenu, sectionLabel, sessionLabel } from './lesson-menu.js'
+import { lessonResume, restoreResume } from './resume.js'
 import { renderWork } from './work.js'
 
 const LEVEL_NAMES = { PRE_A1: 'Pre-A1', A1: 'A1', A2: 'A2', B1: 'B1', B2: 'B2', C1: 'C1' }
@@ -24,7 +27,21 @@ let recentModule
 let navigation = 0
 
 let activeLesson
-let activeLibrary
+let coursePages = new Map()
+let displayed
+
+const siteHeader = document.querySelector('.header-inner')
+
+function contextualHeader(back) {
+  siteHeader.querySelector('.lesson-context-link')?.remove()
+  document.body.classList.toggle('has-lesson-header', Boolean(back))
+  if (!back) return
+  const anchor = returnLink(back, 'lesson-context-link')
+  const arrow = element('span', '', '←')
+  arrow.setAttribute('aria-hidden', 'true')
+  anchor.prepend(arrow)
+  siteHeader.prepend(anchor)
+}
 
 function link(text, href, className) {
   const anchor = element('a', className, text)
@@ -75,6 +92,7 @@ function parseRoute(hash) {
       back: params.get('back'),
       work: params.get('work'),
       from: params.get('from'),
+      resume: params.get('resume') === '1',
     }
   } catch {
     return { page: 'invalid' }
@@ -208,7 +226,7 @@ function loading(text) {
 }
 
 function display(node, title = 'Relinguapp') {
-  main.replaceChildren(node)
+  if (main.firstElementChild !== node) main.replaceChildren(node)
   document.title = title === 'Relinguapp' ? title : `${title} · Relinguapp`
 }
 
@@ -365,66 +383,6 @@ function courseView(language, tool) {
   return view
 }
 
-function outline(language, entry, lesson) {
-  const wrapper = accordion('In this module', 'reader-outline', false)
-  const nav = element('nav', 'outline-nav')
-  nav.setAttribute('aria-label', 'Lesson sections')
-  const sections = element('ol', 'outline-links')
-  for (const section of lesson.sections) {
-    const item = element('li')
-    const anchor = link(section.title, lessonPath(language, entry.module, section.id))
-    item.append(anchor)
-    sections.append(item)
-  }
-  nav.append(sections)
-  if (lesson.studySets?.length) {
-    const sessions = accordion('Study sessions', 'study-sets', false)
-    const links = element('ol', 'outline-links')
-    for (const session of lesson.studySets) {
-      const item = element('li')
-      const anchor = link(session.title, lessonPath(language, entry.module, session.id))
-      item.append(anchor)
-      links.append(item)
-    }
-    sessions.append(links)
-    nav.append(sessions)
-  }
-  wrapper.append(nav)
-  return wrapper
-}
-
-function appendPrerequisite(list, id, language, entries) {
-  const linked = entries.find(({ module }) => module.universalId === id || module.id === id)
-  const item = element('li')
-  if (linked) item.append(link(linked.module.title, lessonPath(language, linked.module)))
-  else item.textContent = id
-  list.append(item)
-}
-
-function moduleDetails(language, entry, lesson, entries) {
-  const { objectives, prerequisites } = lesson.alignment ?? {}
-  const prerequisiteIds = prerequisites ?? entry.module.prerequisites ?? []
-  const label = prerequisiteIds.length
-    ? 'Learning objectives and prerequisites'
-    : 'Learning objectives'
-  const details = accordion(label, 'module-details', false)
-  const objectivesList = element('ul')
-  for (const objective of objectives ?? []) {
-    const statement = typeof objective === 'string' ? objective : objective.statement
-    if (statement) objectivesList.append(element('li', '', statement))
-  }
-  if (objectivesList.childElementCount) {
-    if (prerequisiteIds.length) details.append(element('h2', '', 'Learning objectives'))
-    details.append(objectivesList)
-  }
-  const requirements = element('ul')
-  for (const prerequisite of prerequisiteIds) {
-    appendPrerequisite(requirements, prerequisite, language, entries)
-  }
-  if (requirements.childElementCount) details.append(element('h2', '', 'Prerequisites'), requirements)
-  return details.childElementCount > 1 ? details : null
-}
-
 function moduleNavigation(language, entries, entry) {
   const current = entries.findIndex(({ module }) => module.id === entry.module.id)
   const nav = element('nav', 'module-navigation')
@@ -439,117 +397,223 @@ function moduleNavigation(language, entries, entry) {
   return nav.childElementCount ? nav : null
 }
 
-function lessonView(language, entry, entries, { lesson, plan, path, assetBase }) {
-  const view = element('div', 'container inner-page reader-page')
-  const { module, level, unit } = entry
-  view.append(crumb([
-    { label: 'Courses', href: HOME },
-    { label: language.name, href: coursePath(language) },
-    { label: unit?.title || unit?.id || moduleName(module) },
-  ]))
-
-  const header = pageHeading(module.title, lesson.alignment?.purpose, 'reader-heading')
-  header.prepend(element('p', 'module-kicker', [moduleName(module), levelName(level.id), language.name].join(' · ')))
-  const counts = element('ul', 'inventory-counts')
-  if (module.wordCount) counts.append(element('li', '', `${module.wordCount} canonical words`))
-  if (module.expressionCount) counts.append(element('li', '', `${module.expressionCount} expressions`))
-  if (module.revision) counts.append(element('li', '', `Revision ${module.revision}`))
-  if (counts.childElementCount) header.append(counts)
-  view.append(header)
-
-  const grid = element('div', 'reader-layout')
-  const sidebar = outline(language, entry, lesson)
-  grid.append(sidebar)
-  const reading = element('article', 'reader-main')
-  const details = moduleDetails(language, entry, lesson, entries)
-  if (details) reading.append(details)
-  const study = renderStudy(lesson, plan, path, assetBase)
-  reading.append(study.node)
-  const nav = moduleNavigation(language, entries, entry)
-  if (nav) reading.append(nav)
-  grid.append(reading)
-  view.append(grid)
-
-  function select(route) {
-    for (const anchor of sidebar.querySelectorAll('a')) {
-      if (route.sectionId && anchor.hash === path(route.sectionId)) {
-        anchor.setAttribute('aria-current', 'location')
-        const group = anchor.closest('.study-sets')
-        if (group) group.open = true
-      } else anchor.removeAttribute('aria-current')
-    }
-    return study.select(route)
-  }
-  return { view, select }
+function returnLink({ label, href }, className) {
+  const anchor = link(label, href, className)
+  anchor.dataset.return = ''
+  return anchor
 }
 
-function workView(language, module, active, destination, from) {
-  const { lesson, assetBase, path, plan, work } = active
-  const title = workLabels[destination.kind]
-  const view = element('div', 'container inner-page work-page')
-  const session = plan.sessions.find(item => item.id === destination.sessionId)
-  const origin = from === 'practice'
-    ? ['Back to practice list', `${coursePath(language)}/practice`]
-    : session && !directWork(session) && !plan.sectionReadings.has(from)
-      ? ['Back to session', path(session.id)]
-      : ['Back to module', path(plan.sectionReadings.has(from) ? from : destination.sectionId)]
-  const back = link(...origin, 'work-return')
-  back.dataset.return = ''
-  const header = pageHeading(title, destination.title, 'reader-heading')
-  header.prepend(element('p', 'module-kicker', module.title))
-  header.append(back)
-  view.append(crumb([
+function lessonTrail(language, module, path, title) {
+  const trail = [
     { label: 'Courses', href: HOME },
     { label: language.name, href: coursePath(language) },
-    { label: module.title, href: path() },
-    { label: title, current: true },
-  ]), header)
+  ]
+  if (title) trail.push({ label: module.title, href: path() }, { label: title, current: true })
+  else trail.push({ label: module.title, current: true })
+  return crumb(trail)
+}
+
+function adjacentPages(ordered, currentId, path) {
+  const nav = element('nav', 'module-navigation')
+  nav.setAttribute('aria-label', 'Lesson navigation')
+  const index = ordered.findIndex(({ id }) => id === currentId)
+  for (const [target, label, position] of [
+    [ordered[index - 1], 'Previous', 'previous'], [ordered[index + 1], 'Next', 'next'],
+  ]) {
+    if (!target) continue
+    const anchor = link('', path(target.id), `module-navigation-link ${position}`)
+    anchor.append(element('span', 'navigation-label', label), element('span', 'navigation-title', target.title))
+    nav.append(anchor)
+  }
+  return nav.childElementCount ? nav : null
+}
+
+function workPage(language, module, active, destination, route) {
+  const { lesson, assetBase, path, plan, work } = active
+  const title = workLabels[destination.kind]
+  const view = element('div', 'container inner-page lesson-page work-page')
+  const session = plan.sessions.find(item => item.id === destination.sessionId)
+  const originSection = lesson.sections.find(item => item.id === route.from)
+  let back = { label: 'Lesson menu', href: path() }
+  if (route.from === 'practice') {
+    back = { label: 'Back to practice list', href: `${coursePath(language)}/practice` }
+  } else if (originSection) {
+    back = { label: sectionLabel(originSection), href: path(originSection.id) }
+  } else if (session && !directWork(session)) {
+    back = { label: 'Back to session', href: path(session.id) }
+  } else if (!session && destination.sectionId && route.from !== 'menu') {
+    back = { label: 'Back to section', href: path(destination.sectionId) }
+  }
+  const subtitle = session ? session.title : destination.title
+  const header = pageHeading(title, subtitle, 'reader-heading')
+  header.prepend(element('p', 'module-kicker', module.title))
+  view.append(lessonTrail(language, module, path, title), header)
   if (!work.has(destination.id)) work.set(destination.id, renderWork(lesson, destination, { assetBase }))
-  view.append(work.get(destination.id), back.cloneNode(true))
-  return view
+  const body = work.get(destination.id)
+  view.append(body)
+  const nav = session && adjacentPages(plan.sessions, session.id, path)
+  if (nav) view.append(nav)
+  view.append(returnLink(back, 'work-return'))
+  return { view, title: `${title} · ${module.title}`, back,
+    sessionId: !route.from && directWork(session) ? session.id : null,
+    target: route.blockId ? Array.from(body.querySelectorAll('[id]')).find((node) => node.id === route.blockId) : null }
 }
 
 function showLesson(language, entry, entries, lesson, route) {
-  const { module } = entry
-  // Retain just the current module so both paths share the same attempts and open topics.
+  const { module, level } = entry
   if (activeLesson?.lesson !== lesson) {
     activeLesson = {
-      lesson, modulePath: module.modulePath, plan: planLesson(lesson), work: new Map(),
+      lesson, modulePath: module.modulePath, plan: planLesson(lesson),
+      readings: new Map(), work: new Map(), resume: lessonResume(language.id, lesson),
       assetBase: contentUrl(module.assetBase).href,
       path: (section, params) => lessonPath(language, module, section, params),
     }
   }
-  const { plan, path } = activeLesson
+  const { plan, path, assetBase, readings, resume } = activeLesson
   const session = plan.sessions.find(({ id }) => id === route.sectionId)
+  const section = lesson.sections.find(({ id }) => id === route.sectionId)
+  const orderedReading = session?.reading ?? plan.sectionReadings.get(section?.id)
+  const legacyBlockDestination = route.blockId && !orderedReading?.includes(route.blockId)
+    ? (session?.destinations ?? plan.sectionDestinations.get(section?.id))
+        ?.find(({ blockIds }) => blockIds.includes(route.blockId))
+    : null
   const destination = route.work
     ? plan.destinations.get(`${route.sectionId}-${route.work}`)
-    : directWork(session)
-  if (destination) {
-    display(workView(language, module, activeLesson, destination, route.from),
-      `${workLabels[destination.kind]} · ${module.title}`)
-    return
+    : directWork(session) ?? legacyBlockDestination
+  if (destination) return workPage(language, module, activeLesson, destination, {
+    ...route, from: route.from ?? (legacyBlockDestination && section ? section.id : null),
+  })
+
+  if (!route.work && (section || session)) {
+    const identity = session ?? section
+    if (!readings.has(identity.id)) {
+      const view = element('div', 'container inner-page lesson-page reading-page')
+      const label = session && sessionLabel(session.title, plan.sessions.indexOf(session))
+      const readingTitle = label ? `Session ${label.number} · ${label.title}` : identity.title
+      const header = pageHeading(readingTitle, label?.duration, 'reader-heading')
+      header.prepend(element('p', 'module-kicker', session ? module.title : `${moduleName(module)} · ${module.title}`))
+      const reading = renderReading(lesson, plan, path, assetBase, identity.id)
+      view.append(lessonTrail(language, module, path, identity.title), header, reading.node)
+      const nav = adjacentPages(session ? plan.sessions : lesson.sections, identity.id, path)
+      if (nav) view.append(nav)
+      readings.set(identity.id, { view, reading })
+    }
+    const { view, reading } = readings.get(identity.id)
+    let back = { label: 'Lesson menu', href: path() }
+    if (section && plan.sessions.some(({ id }) => id === route.back)) {
+      back = { label: 'Back to session', href: path(route.back) }
+    }
+    return { view, reading, back, title: identity.title, sessionId: session?.id, resume,
+      blockId: route.blockId, resumeRequested: route.resume && session && resume.record?.sectionId === session.id }
   }
-  if (route.work || (route.sectionId && !session && !plan.sectionReadings.has(route.sectionId))) {
-    display(state('Section unavailable', 'This section is not part of the published module.',
-      link('Back to module', path(), 'button'), true), module.title)
-    return
+
+  if (!activeLesson.menu) {
+    const view = element('div', 'container inner-page lesson-page lesson-menu-page')
+    view.append(lessonTrail(language, module, path))
+    const menu = renderLessonMenu({
+      lesson, entry, plan, path, levelLabel: levelName(level.id), moduleLabel: moduleName(module),
+      prerequisitePath(id) {
+        const match = entries.find(({ module }) => module.universalId === id || module.id === id)
+        return match ? { href: lessonPath(language, match.module), label: match.module.title } : null
+      },
+    })
+    view.append(menu.node)
+    const nav = moduleNavigation(language, entries, entry)
+    if (nav) view.append(nav)
+    activeLesson.menu = { view, updateResume: menu.updateResume }
   }
-  activeLesson.reader ??= lessonView(language, entry, entries, activeLesson)
-  const { view, select } = activeLesson.reader
-  if (!view.isConnected) display(view, module.title)
-  const target = select(route)
-  target?.focus({ preventScroll: true })
-  target?.scrollIntoView({ block: 'start' })
+  const menu = activeLesson.menu
+  menu.updateResume(resume.record)
+  menu.view.querySelector('.lesson-route-notice')?.remove()
+  if (route.sectionId || route.work) {
+    const notice = element('p', 'lesson-route-notice', 'This destination is unavailable in the current lesson. Choose a page from the lesson menu.')
+    notice.setAttribute('role', 'status')
+    menu.view.prepend(notice)
+  }
+  return { view: menu.view, title: module.title, back: { label: language.name, href: coursePath(language) } }
 }
 
-async function navigate({ focus = true } = {}) {
+// The current lesson and course views retain their DOM while a related page is
+// open. History entries carry their own scroll and focus targets.
+history.scrollRestoration = 'manual'
+let key = 0
+let pointId = 0
+const positions = new Map()
+const historyPrefix = Date.now().toString(36)
+
+function historyEntry() {
+  if (history.state?.relinguappKey) return history.state
+  const entry = { relinguappKey: `${historyPrefix}-${++key}` }
+  history.replaceState(entry, '')
+  return entry
+}
+
+function remember(sessionId, reading) {
+  if (sessionId) activeLesson.resume.save(sessionId, reading?.node)
+}
+
+function savePosition(anchor) {
+  if (!displayed) return
+  const { entry, page } = displayed
+  remember(page.sessionId, page.reading)
+  const focused = anchor ?? document.activeElement
+  let point
+  if (main.contains(focused) && focused !== main && focused.getClientRects().length) {
+    focused.dataset.point ??= String(++pointId)
+    point = { id: focused.dataset.point, top: focused.getBoundingClientRect().top }
+  }
+  positions.delete(entry.relinguappKey)
+  positions.set(entry.relinguappKey, { x: window.scrollX, y: window.scrollY, point })
+  if (positions.size > 80) positions.delete(positions.keys().next().value)
+}
+
+function headingsFocus(target) {
+  if (!target) return
+  if (!target.matches('a, button, summary, [tabindex]')) target.tabIndex = -1
+  target.focus({ preventScroll: true })
+}
+
+function show(page, entry, { focus, restore }) {
+  const previous = main.firstElementChild
+  if (previous !== page.view) {
+    previous?.querySelectorAll('audio, video').forEach((player) => player.pause())
+  }
+  contextualHeader(page.back)
+  display(page.view, page.title)
+  // A detached document can clamp scroll during replacement. Apply restoration
+  // after the selected topic has synchronously mounted its contents.
+  const target = page.blockId ? page.reading?.select(page.blockId) : page.target
+  const saved = restore && positions.get(entry.relinguappKey)
+  if (saved) {
+    const anchor = saved.point && main.querySelector(`[data-point="${saved.point.id}"]`)
+    if (anchor?.getClientRects().length) {
+      window.scrollTo(saved.x, window.scrollY + anchor.getBoundingClientRect().top - saved.point.top)
+      headingsFocus(anchor)
+    } else {
+      window.scrollTo(saved.x, saved.y)
+      if (focus) main.focus({ preventScroll: true })
+    }
+  } else {
+    window.scrollTo(0, 0)
+    const resumed = page.resumeRequested ? restoreResume(page.reading, page.resume.record) : null
+    if (!resumed && target) target.scrollIntoView({ block: 'start' })
+    if (focus) headingsFocus(resumed ?? target ?? main.querySelector('h1') ?? main)
+  }
+  displayed = { entry, page }
+  remember(page.sessionId, page.reading)
+}
+
+async function navigate({ focus = true, restore = false } = {}) {
   const requestId = ++navigation
   const route = parseRoute(location.hash)
-  window.scrollTo(0, 0)
-  if (focus) main.focus({ preventScroll: true })
+  const entry = historyEntry()
+  displayed = null
   const current = () => requestId === navigation
+  const present = (page) => show(page, entry, { focus, restore })
+  const failure = (title, description, action) =>
+    present({ view: state(title, description, action, true), title })
   if (route.page === 'invalid') {
-    display(state('Page unavailable', 'This address does not match a course or module.', link('Browse courses', HOME, 'button'), true), 'Page unavailable')
+    failure('Page unavailable', 'This address does not match a course or module.', link('Browse courses', HOME, 'button'))
     return
   }
 
@@ -558,91 +622,88 @@ async function navigate({ focus = true } = {}) {
   try {
     data = await loadCatalogue()
   } catch {
-    if (current()) {
-      display(state('Courses could not load', 'Check your connection and try loading the course catalogue again.', button('Try again', () => navigate()), true), 'Courses could not load')
-    }
+    if (current()) failure('Courses could not load', 'Check your connection and try loading the course catalogue again.',
+      button('Try again', () => navigate()))
     return
   }
   if (!current()) return
   if (route.page === 'home') {
-    display(homeView(data), 'Language courses')
+    present({ view: homeView(data), title: 'Language courses' })
     return
   }
 
   const language = data.languages.find(({ id }) => id === route.languageId)
   if (!language) {
-    display(state('Course unavailable', 'This course is not in the current catalogue.', link('Browse courses', HOME, 'button'), true), 'Course unavailable')
+    failure('Course unavailable', 'This course is not in the current catalogue.', link('Browse courses', HOME, 'button'))
     return
   }
   if (route.page === 'course') {
-    if (route.tool) {
-      if (activeLibrary?.hash !== location.hash) {
-        activeLibrary = { hash: location.hash, view: courseView(language, route.tool) }
-      }
-      display(activeLibrary.view, `${courseTools[route.tool]} · ${language.name}`)
-    } else {
-      activeLibrary = undefined
-      display(courseView(language), language.name)
-    }
+    const path = coursePath(language)
+    const viewKey = route.tool ? `${path}/${route.tool}` : path
+    if (!coursePages.has(viewKey)) coursePages.set(viewKey, courseView(language, route.tool))
+    if (coursePages.size > 6) coursePages.delete(coursePages.keys().next().value)
+    const back = route.tool ? { label: language.name, href: path } : null
+    const title = route.tool ? `${courseTools[route.tool]} · ${language.name}` : language.name
+    present({ view: coursePages.get(viewKey), title, back })
     return
   }
 
   const entries = orderedEntries(language)
-  const entry = entries.find(({ module }) => module.id === route.moduleId)
-  if (!entry) {
-    display(state('Lesson unavailable', 'This module is not in the current course catalogue.', link('Back to course', coursePath(language), 'button'), true), 'Lesson unavailable')
+  const selected = entries.find(({ module }) => module.id === route.moduleId)
+  if (!selected) {
+    failure('Lesson unavailable', 'This module is not in the current course catalogue.', link('Back to course', coursePath(language), 'button'))
     return
   }
 
-  if (recentModule?.path !== entry.module.modulePath && activeLesson?.modulePath !== entry.module.modulePath) {
-    display(loading('Loading lesson…'), entry.module.title)
+  if (recentModule?.path !== selected.module.modulePath && activeLesson?.modulePath !== selected.module.modulePath) {
+    display(loading('Loading lesson…'), selected.module.title)
   }
   try {
-    const lesson = await loadModule(entry.module)
-    if (current()) showLesson(language, entry, entries, lesson, route)
-  } catch {
+    const lesson = await loadModule(selected.module)
+    if (current()) present(showLesson(language, selected, entries, lesson, route))
+  } catch (error) {
     if (current()) {
-      display(state('Lesson could not load', 'The lesson could not be retrieved. Try again or return to the course.', button('Try again', () => navigate()), true), 'Lesson could not load')
+      console.error('Unable to open lesson', error)
+      failure('Lesson could not load', 'The lesson could not be retrieved. Try again or return to the course.',
+        button('Try again', () => navigate()))
       main.querySelector('.state').append(link('Back to course', coursePath(language), 'state-link'))
     }
   }
+}
+
+function matchesParent(previousHash, targetHash) {
+  if (previousHash === targetHash) return true
+  if (!previousHash) return false
+  const previous = parseRoute(previousHash)
+  const target = parseRoute(targetHash)
+  return previous.page === 'lesson' && target.page === 'lesson' &&
+    previous.languageId === target.languageId && previous.moduleId === target.moduleId &&
+    previous.sectionId === target.sectionId && previous.work === target.work
 }
 
 document.querySelector('.skip-link').addEventListener('click', (event) => {
   event.preventDefault()
   main.focus()
 })
-// Store the invoking link's viewport position. An inventory opened above it can
-// change the document height by thousands of pixels before the learner returns.
-history.scrollRestoration = 'manual'
-let pointId = 0
-document.addEventListener('click', event => {
+document.addEventListener('click', (event) => {
   const anchor = event.target.closest('a[href^="#/"]')
   if (!anchor || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey ||
       event.shiftKey || event.altKey || anchor.target) return
   event.preventDefault()
-  if (anchor.hasAttribute('data-return') && history.state?.fromLink) {
+  if (anchor.hasAttribute('data-return') && matchesParent(history.state?.parentHash, anchor.hash)) {
     history.back()
     return
   }
-  if (activeLesson && anchor.matches('.module-link')) activeLesson.reader = undefined
+  savePosition(anchor)
   if (anchor.hash !== location.hash) {
-    anchor.dataset.point ??= String(++pointId)
-    const point = { id: anchor.dataset.point, top: anchor.getBoundingClientRect().top }
-    history.replaceState({ ...history.state, point }, '')
-    history.pushState({ fromLink: true }, '', anchor.hash)
+    history.pushState({ relinguappKey: `${historyPrefix}-${++key}`, parentHash: location.hash }, '', anchor.hash)
   }
   navigate()
 })
 
-window.addEventListener('popstate', async event => {
-  const { point } = event.state ?? {}
-  const hash = location.hash
-  await navigate()
-  if (!point || location.hash !== hash) return
-  const link = main.querySelector(`a[data-point="${point.id}"]`)
-  if (!link?.getClientRects().length) return
-  link.focus({ preventScroll: true })
-  window.scrollBy(0, link.getBoundingClientRect().top - point.top)
+window.addEventListener('popstate', () => {
+  savePosition()
+  navigate({ restore: true })
 })
+window.addEventListener('pagehide', () => savePosition())
 navigate({ focus: false })

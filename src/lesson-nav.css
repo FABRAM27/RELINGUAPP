@@ -1,0 +1,408 @@
+/* The lesson and its destinations share a single reading column. */
+.lesson-page {
+  width: min(880px, calc(100% - 48px));
+  overflow-wrap: anywhere;
+}
+
+.lesson-menu-page {
+  max-inline-size: 730px;
+}
+
+.reading-page {
+  max-inline-size: 760px;
+}
+
+.lesson-page .breadcrumbs {
+  margin-block-end: 22px;
+}
+
+.lesson-page :is(.reader-heading, .lesson-menu-heading) h1 {
+  max-inline-size: 28ch;
+  font-size: clamp(1.85rem, 4vw, 2.9rem);
+  font-weight: 650;
+  letter-spacing: -.033em;
+  line-height: 1.13;
+}
+
+.lesson-page .module-kicker {
+  font-size: .875rem;
+  color: var(--accent);
+}
+
+.lesson-page .page-description {
+  font-size: 1rem;
+}
+
+.lesson-page .reader-heading {
+  border: 0;
+  padding-block-end: 0;
+  margin-block-end: 20px;
+}
+
+.lesson-context-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+  padding-inline: 4px;
+  border-radius: 6px;
+  color: var(--accent);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.lesson-context-link:hover {
+  text-decoration: underline;
+}
+
+.has-lesson-header .header-inner {
+  width: min(880px, calc(100% - 48px));
+  justify-content: space-between;
+  gap: 16px;
+  min-block-size: 58px;
+}
+
+.has-lesson-header .wordmark {
+  order: 1;
+}
+
+.has-lesson-header .wordmark-label,
+.has-lesson-header .primary-nav {
+  display: none;
+}
+
+.about-area {
+  padding-block: 12px 26px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.about-area summary {
+  width: fit-content;
+}
+
+.lesson-menu-heading {
+  margin-block-end: 20px;
+}
+
+.lesson-menu-meta {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 550;
+}
+
+.start-studying {
+  min-block-size: 48px;
+  inline-size: 100%;
+  margin-block-start: 16px;
+  background: var(--accent);
+  border-color: var(--accent);
+  border-radius: 11px;
+  font-size: 1rem;
+  text-align: center;
+}
+
+.start-studying[hidden] {
+  display: none;
+}
+
+.lesson-menu-sections,
+.lesson-review-links,
+.reading-topics {
+  padding-inline: clamp(12px, 3.4vw, 21px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+.lesson-menu-sections > details + details,
+.lesson-review-links > li + li {
+  border-block-start: 1px solid var(--line);
+}
+
+.lesson-menu-group > summary,
+.lesson-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 54px;
+  padding: 12px 2px;
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 8px;
+}
+
+.lesson-menu-group > summary {
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.lesson-menu-group > summary:hover,
+.lesson-menu-row:hover,
+.lesson-menu-row:focus-visible {
+  color: var(--accent);
+  background: var(--accent-pale);
+}
+
+.lesson-menu-group > summary::before,
+.reading-topic > summary::before {
+  order: 1;
+  margin-inline-start: auto;
+  margin-inline-end: 4px;
+  border-color: currentColor;
+  transform: rotate(45deg) translateY(-2px);
+}
+
+.lesson-menu-group[open] > summary::before,
+.reading-topic[open] > summary::before {
+  transform: rotate(225deg) translate(-1px, -1px);
+}
+
+.lesson-menu-icon {
+  flex: 0 0 auto;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  color: var(--accent);
+}
+
+.lesson-menu-arrow {
+  flex: 0 0 auto;
+  font-size: 1.2em;
+  line-height: 1;
+}
+
+.lesson-menu-row > .lesson-menu-arrow {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+
+.lesson-menu-row:is(:hover, :focus-visible) > .lesson-menu-arrow {
+  color: var(--accent);
+}
+
+.lesson-menu-links,
+.lesson-review-links {
+  list-style: none;
+  margin-block: 0;
+}
+
+.lesson-menu-links {
+  padding-inline-start: 1.45rem;
+  padding-block-end: 7px;
+}
+
+.lesson-menu-links .lesson-menu-row {
+  padding-inline: 10px;
+  min-block-size: 46px;
+}
+
+.lesson-menu-row-text {
+  display: grid;
+  gap: 1px;
+  line-height: 1.38;
+}
+
+.lesson-menu-secondary {
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 400;
+}
+
+.lesson-menu-objectives {
+  padding-block-end: 8px;
+  font-size: 1rem;
+}
+
+.lesson-menu-objectives h2 {
+  margin-block: 10px 4px;
+  font-size: .95rem;
+}
+
+.lesson-menu-objectives ul {
+  margin-block: 0 10px;
+  padding-inline-start: 1.45rem;
+}
+
+.lesson-menu-objectives li + li {
+  margin-block-start: 6px;
+}
+
+.lesson-review {
+  margin-block-start: 22px;
+}
+
+.lesson-review h2 {
+  margin-block-end: 8px;
+  padding-inline-start: 4px;
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: .045em;
+}
+
+.lesson-review .lesson-menu-row {
+  font-weight: 620;
+}
+
+.lesson-details {
+  margin-block-start: 10px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.lesson-details summary {
+  width: fit-content;
+}
+
+.lesson-details dl {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(3ch, auto);
+  gap: 4px 16px;
+  inline-size: fit-content;
+  margin-block-start: 0;
+  padding-inline: 18px;
+}
+
+.lesson-details dd {
+  margin: 0;
+}
+
+.reading-content {
+  min-inline-size: 0;
+  line-height: 1.6;
+}
+
+.reading-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+.reading-controls .lesson-button {
+  min-height: 44px;
+}
+
+.reading-topics > :first-child {
+  border-block-start: 0;
+}
+
+.reading-topic > summary {
+  min-block-size: 55px;
+  padding: 12px 1px;
+  border-radius: 5px;
+  background: var(--paper);
+  outline-offset: -3px;
+}
+
+.reading-topic > summary > :is(h2, h3, h4) {
+  font-size: 1.12rem;
+  font-weight: 650;
+}
+
+.reading-topic[open] > summary {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  box-shadow: 0 1px 0 var(--line);
+}
+
+.reading-topic .lesson-block,
+.reading-topics > .lesson-block {
+  padding: 12px 1px;
+  border: 0;
+  margin-block-end: 0;
+}
+
+.reading-topic :is(.lesson-prose, .lesson-example) {
+  font-size: 1rem;
+  line-height: 1.61;
+}
+
+.reading-topic .lesson-prose strong {
+  color: var(--accent-strong);
+}
+
+.reading-topic :focus {
+  scroll-margin-block-start: 6rem;
+}
+
+.topic-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-block: 6px 14px;
+}
+
+.collapse-topic {
+  min-height: 44px;
+  color: var(--accent);
+  background: var(--accent-pale);
+  border-color: transparent;
+}
+
+.collapse-topic:hover:enabled {
+  border-color: var(--accent);
+}
+
+.reading-topics > .inventory-link {
+  min-block-size: 48px;
+}
+
+.reading-content .session-actions {
+  margin-block-start: 22px;
+}
+
+.reading-content .session-actions .button {
+  min-block-size: 48px;
+}
+
+.reading-content .section-work {
+  align-items: center;
+}
+
+@media (width <= 640px) {
+  .lesson-page {
+    width: calc(100% - 32px);
+    padding-block-start: 18px;
+  }
+
+  .has-lesson-header .header-inner {
+    width: calc(100% - 32px);
+  }
+
+  .lesson-page .breadcrumbs {
+    display: none;
+  }
+
+  .lesson-menu-links {
+    padding-inline-start: 17px;
+  }
+
+  .reading-content .session-actions .button {
+    flex: 1 0 auto;
+  }
+
+  .reading-content .section-work {
+    align-items: flex-start;
+  }
+}
+
+.section-work-title {
+  font-size: 1.03rem;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.collapse-topic::after {
+  content: '';
+  display: inline-block;
+  inline-size: 7px;
+  block-size: 7px;
+  margin-inline-start: 10px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(-45deg) translateY(1px);
+}

@@ -3,15 +3,7 @@
   overflow-wrap: anywhere;
 }
 
-details.lesson-section {
-  padding-inline: 16px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--paper);
-}
-
 .lesson-section + .lesson-section { margin-block-start: 12px; }
-.lesson-section > summary { min-block-size: 58px; }
 summary :is(h2, h3, h4) {
   margin: 0;
   font-size: 1.13rem;
@@ -20,28 +12,20 @@ summary :is(h2, h3, h4) {
   line-height: 1.38;
 }
 
-.lesson-topic, .section-work, .session-direct, .inventory-link {
+.lesson-topic, .section-work, .inventory-link {
   border-block-start: 1px solid var(--line);
 }
 
 .lesson-topic > summary { padding: 14px 8px; }
-.lesson-topic > summary > *, .session > summary h3 { font-size: 1rem; font-weight: 550; }
+.lesson-topic > summary > * { font-size: 1rem; font-weight: 550; }
 .lesson-topic > summary > .collection-count { font-size: .87rem; }
-.lesson-topic[open] > summary, .lesson-section[open] > summary { color: var(--accent-strong); }
+.lesson-topic[open] > summary { color: var(--accent-strong); }
 .lesson-topic > .lesson-block {
   padding: 4px 8px 8px;
   border: 0;
 }
 
-details.session {
-  border-width: 1px 0 0;
-  border-radius: 0;
-  padding-inline: 8px;
-  margin: 0;
-}
-
-.session > .learning-actions { padding-block: 16px; border-block-start: 1px solid var(--line); }
-.section-work, .session-direct {
+.section-work {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -50,21 +34,10 @@ details.session {
   font-weight: 550;
 }
 
-.session-direct { text-decoration: none; }
-.session-direct:hover { text-decoration: underline; }
 .inventory-link, .inventory-return, .work-return {
   display: block;
   padding: 12px 8px;
   font-weight: 600;
-}
-
-.inventory-return {
-  position: sticky;
-  inset-block-start: 0;
-  background: var(--paper);
-  z-index: 1;
-  border-block-end: 1px solid var(--line);
-  margin-block-end: 10px;
 }
 
 .work-page { max-inline-size: 900px; overflow-wrap: anywhere; }
@@ -378,9 +351,8 @@ details.session {
 @media (width <= 520px) {
   .lesson-table th, .lesson-table td { padding: .58rem; }
   .lesson-question { padding-inline: .65rem; }
-  details.lesson-section { padding-inline: 12px; }
-  details.session, .lesson-topic > .lesson-block { padding-inline: 0; }
-  .section-work, .session-direct { align-items: flex-start; flex-direction: column; }
+  .lesson-topic > .lesson-block { padding-inline: 0; }
+  .section-work { align-items: flex-start; flex-direction: column; }
   .lesson-topic > summary { padding-inline: 5px; }
   .lesson-pick select, .lesson-response-field { min-inline-size: 0; max-inline-size: 100%; }
 }

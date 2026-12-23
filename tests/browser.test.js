@@ -25,14 +25,15 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const courseRoute = '#/courses/nb';
 const lessonRoute = (moduleId) => `#/courses/nb/modules/${moduleId}`;
+const readingRoute = (moduleId, section) => `${lessonRoute(moduleId)}?section=${section}`;
 const workRoute = (moduleId, section, work) => `${lessonRoute(moduleId)}?section=${section}&work=${work}`;
 const originalPresent = await originalLessonPresent();
 const sectionTitles = [
   'New words and expressions',
   'Concepts to learn',
   'How the encounter works',
-  'Examples in context',
-  'Guided practice, completion check, and review',
+  'Examples and dialogues',
+  'Guided practice and review',
 ];
 
 async function browserSetup(t, options) {
@@ -73,8 +74,7 @@ async function openDetails(details) {
 }
 
 async function openStudyBlock(page, section, block) {
-  await openDetails(page.locator(`details#${section}`));
-  await openDetails(page.locator(`details#${block}`));
+  await openDetails(page.locator(`#${section} details#${block}`));
 }
 
 async function openCourseLesson(page, title) {
@@ -121,9 +121,9 @@ function heading(page, name, level) {
 }
 
 async function selectSection(page, title) {
-  await openDetails(namedDetails(page, 'In this module'));
-  const nav = page.getByRole('navigation', { name: 'Lesson sections', exact: true });
-  const link = nav.getByRole('link', { name: title, exact: true });
+  const outline = namedDetails(page, 'In this module');
+  await openDetails(outline);
+  const link = outline.getByRole('link', { name: title, exact: true });
   const path = await link.getAttribute('href');
   await link.click();
   await page.waitForURL((url) => url.hash === path);
@@ -189,9 +189,9 @@ test('the original authentic lesson works in desktop and mobile Chromium', {
     return node.matches(':focus-visible') && style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
   }));
   await outlineSummary.press('Enter');
-  const nav = page.getByRole('navigation', { name: 'Lesson sections', exact: true });
-  const navTitles = (await nav.getByRole('link').allTextContents()).slice(0, sectionTitles.length);
-  assert.deepEqual(navTitles, sectionTitles);
+  const navTitles = await outline.locator('.lesson-menu-row-text > span:first-child').allTextContents();
+  assert.deepEqual(navTitles.map((title) => title.trim()), sectionTitles.slice(0, 3));
+  await selectSection(page, sectionTitles[0]);
 
   const words = page.locator('#b-0002 table');
   const expressions = page.locator('#b-0003 table');
@@ -223,8 +223,9 @@ test('the original authentic lesson works in desktop and mobile Chromium', {
   });
   await audio.evaluate((player) => player.pause());
 
-  await selectSection(page, sectionTitles[1]);
-  const concepts = page.locator('details#sec-0002');
+  await page.goto(url + readingRoute(initialId, 'sec-0002'));
+  await visible(heading(page, 'Concepts to learn', 1));
+  const concepts = page.locator('#sec-0002');
   const reference = namedDetails(concepts, 'Reference and person');
   const diagram = namedDetails(concepts, 'This word, that word');
   await openDetails(reference);
@@ -234,9 +235,9 @@ test('the original authentic lesson works in desktop and mobile Chromium', {
   assert.equal(await diagram.evaluate((node) => node.open), true);
   await openDetails(namedDetails(concepts, 'Lip and tongue positions for y, u and ø'));
   await visible(concepts.locator('table').first());
-  await selectSection(page, sectionTitles[2]);
+  await page.goto(url + readingRoute(initialId, 'sec-0003'));
   await openDetails(namedDetails(page.locator('#sec-0003'), 'Enter and manage a short exchange'));
-  await selectSection(page, sectionTitles[3]);
+  await page.goto(url + readingRoute(initialId, 'sec-0004'));
   await openDetails(namedDetails(page.locator('#sec-0004'), 'Identity, pointing, and answers'));
 
   await page.goto(url + workRoute(initialId, 'set-0001', 'practice'));
@@ -278,8 +279,11 @@ test('the original authentic lesson works in desktop and mobile Chromium', {
   await openDetails(rubric);
   await visible(rubric.locator('li').first());
 
-  await page.goto(url + workRoute(initialId, 'set-0005', 'assessment'));
+  await page.goto(url + readingRoute(initialId, 'set-0005'));
   const assessment = await visibleWork(page, 'Assessment');
+  assert.equal(await assessment.getByRole('button', { name: 'Expand all', exact: true }).count(), 0);
+  assert.equal(await assessment.locator('.lesson-model, .lesson-flashcard-answer').count(), 0);
+  await visible(assessment.getByText('Submit the initial assessment to open the review and retry.'));
   const completion = page.locator('#b-0072');
   const submit = button(completion, 'Submit responses');
   await submit.click();
@@ -334,9 +338,9 @@ test('the original authentic lesson works in desktop and mobile Chromium', {
   await visible(heading(page, 'Lesson unavailable', 1));
 
   await page.route('**/*.wav', (route) => route.abort('failed'));
-  await page.goto(url + lessonRoute(initialId));
+  await page.goto(url + readingRoute(initialId, 'sec-0001'));
   await page.reload();
-  await visible(heading(page, 'Entering an interaction', 1));
+  await visible(heading(page, 'New words and expressions', 1));
   await openStudyBlock(page, 'sec-0001', 'b-0002');
   const failingAudio = page.locator('audio').first();
   await visible(failingAudio);
@@ -402,7 +406,7 @@ test('session, vocabulary, and practice routes share the authentic course record
   await capture(page, 'relinguapp-vocabulary-desktop');
 
   await page.goto(url + lessonRoute(initialId) + '?section=set-0001&block=b-0001');
-  await visible(page.locator('details#set-0001[open] details#set-0001-b-0001[open] strong').first());
+  await visible(page.locator('#set-0001 details#set-0001-b-0001[open] strong').first());
 
   let fromSession;
   for (const [index, sample] of sampleSessions.entries()) {
@@ -418,7 +422,7 @@ test('session, vocabulary, and practice routes share the authentic course record
     const sessionPath = `${lessonRoute(initialId)}?section=${session.id}`;
     await page.goto(url + sessionPath);
     if (sample.vocabulary) {
-      const reading = page.locator(`details#${session.id}[open]`);
+      const reading = page.locator(`#${session.id}`);
       await visible(reading);
       const wordsLink = reading.getByRole('link', { name: `View ${sample.vocabulary}`, exact: true });
       await visible(wordsLink);
@@ -431,12 +435,12 @@ test('session, vocabulary, and practice routes share the authentic course record
       await visible(table);
       const originalRows = sample.vocabulary === 'words' ? wordRows : expressionRows;
       assert.deepEqual(await table.locator('tbody tr').allTextContents(), originalRows);
-      await page.getByRole('link', { name: 'Back to session', exact: true }).click();
+      await page.getByRole('link', { name: 'Back to session', exact: true }).first().click();
       await page.waitForURL((address) => address.hash === sessionPath);
       await visible(wordsLink);
       await page.waitForFunction(({ id, position }) => {
         const link = document.activeElement;
-        return link?.matches('.inventory-link') && link.closest('details.session')?.id === id
+        return link?.matches('.inventory-link') && link.closest('.reading-content')?.id === id
           && Math.abs(link.getBoundingClientRect().top - position) < 3;
       }, { id: session.id, position: readingPosition });
       assert.equal(await page.locator('.lesson-work fieldset').count(), 0);
@@ -456,7 +460,7 @@ test('session, vocabulary, and practice routes share the authentic course record
     if (index === 0) {
       fromSession = signature;
       await page.goBack();
-      await visible(page.locator(`details#${session.id}[open]`));
+      await visible(page.locator(`#${session.id}`));
       await page.goForward();
       assert.deepEqual(await workSignature(await visibleWork(page, 'Practice')), fromSession);
     }
@@ -480,14 +484,14 @@ test('session, vocabulary, and practice routes share the authentic course record
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
   });
   await mobile.goto(url + lessonRoute(initialId) + '?section=set-0001');
-  await visible(mobile.locator('details#set-0001[open]'));
+  await visible(mobile.locator('#set-0001'));
   await mobile.locator('#set-0001 .inventory-link').click();
   const mobileTable = mobile.locator('#b-0002 .lesson-table-scroll');
   await visible(mobileTable);
   assert.ok(await mobileTable.evaluate((node) => node.scrollWidth <= node.clientWidth));
-  await mobile.getByRole('link', { name: 'Back to session' }).click();
+  await mobile.getByRole('link', { name: 'Back to session', exact: true }).first().click();
   await visible(mobile.locator('#set-0001 .inventory-link:focus'));
-  await mobile.locator('details#set-0001').getByRole('link', { name: 'Practice', exact: true }).click();
+  await mobile.locator('#set-0001').getByRole('link', { name: 'Practice', exact: true }).click();
   assert.deepEqual(await workSignature(await visibleWork(mobile, 'Practice')), fromSession);
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await capture(mobile, 'relinguapp-practice-mobile');
@@ -499,6 +503,240 @@ test('session, vocabulary, and practice routes share the authentic course record
   await mobileSession.getByRole('link', { name: 'Practice', exact: true }).click();
   assert.deepEqual(await workSignature(await visibleWork(mobile, 'Practice')), fromSession);
 });
+
+for (const width of [360, 1440]) {
+  test(`focused lesson navigation preserves reading and practice state at ${width}px`, {
+    timeout: 90_000,
+    skip: !originalPresent && 'The original lesson revision is absent from the checkout.',
+  }, async (t) => {
+    const options = await temporaryPublication(t, { authentic: true });
+    await publish(options);
+    const { browser, url } = await browserSetup(t, options);
+    const mobile = width === 360;
+    const page = await browser.newPage({
+      viewport: { width, height: mobile ? 800 : 960 },
+      isMobile: mobile, hasTouch: mobile,
+      reducedMotion: 'reduce',
+    });
+    page.setDefaultTimeout(6_000);
+    const device = mobile ? 'mobile' : 'desktop';
+    const { module } = await readInitialPackage();
+    const route = lessonRoute(initialId);
+    const menu = page.locator('.lesson-menu');
+    const back = (label) => page.getByRole('link', { name: label, exact: true }).first();
+
+    async function focusedAt(locator, position) {
+      const handle = await locator.elementHandle();
+      assert.ok(handle, 'the original navigation link is still present');
+      try {
+        await page.waitForFunction(({ element, position }) => element === document.activeElement
+          && Math.abs(element.getBoundingClientRect().top - position) <= 3, { element: handle, position });
+      } catch (cause) {
+        const actual = await locator.evaluate(element => ({
+          top: element.getBoundingClientRect().top, focused: element === document.activeElement,
+        }));
+        throw new Error(`Expected focus at ${position} on "${await locator.innerText()}", got ${JSON.stringify(actual)}`,
+          { cause });
+      }
+      await handle.dispose();
+    }
+
+    await page.goto(url + courseRoute);
+    await visible(heading(page, 'Norwegian', 1));
+    const courseLesson = page.getByRole('link', { name: module.meta.originalTitle, exact: true });
+    await courseLesson.scrollIntoViewIfNeeded();
+    const coursePosition = await courseLesson.evaluate((element) => element.getBoundingClientRect().top);
+    await courseLesson.click();
+    await visible(menu);
+    await back('Norwegian').click();
+    await focusedAt(courseLesson, coursePosition);
+    assert.equal(await courseLesson.locator('xpath=ancestor::details[not(@open)]').count(), 0);
+    await courseLesson.click();
+    await visible(menu);
+
+    const groupNames = ['Learning objectives', 'In this module', 'Study sessions'];
+    const groups = menu.locator('.lesson-menu-sections > details');
+    assert.equal(await groups.count(), 3);
+    for (const [index, label] of groupNames.entries()) {
+      const group = groups.nth(index);
+      assert.equal(await group.locator('summary').first().innerText(), label);
+      assert.equal(await group.evaluate((node) => node.open), false);
+      await openDetails(group);
+    }
+    assert.equal(await menu.locator('.lesson-menu-sections > details[open]').count(), 3);
+    assert.equal(await page.locator('.reading-topic, .lesson-block, .lesson-work, .reader-outline').count(), 0);
+    assert.equal(await menu.locator('a[href*="?section=set-"]').count(), module.studySets.length + 1);
+    assert.match(await menu.locator('.lesson-review').innerText(), /Includes the lesson completion check/);
+    const foundational = groups.nth(1);
+    assert.deepEqual(await foundational.locator('.lesson-menu-row-text > span:first-child').allTextContents(), sectionTitles.slice(0, 3));
+    await groups.nth(0).locator('summary').press('Space');
+    await groups.nth(2).locator('summary').press('Space');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await capture(page, `relinguapp-menu-${device}`);
+    await openDetails(groups.nth(0));
+    await openDetails(groups.nth(2));
+
+    const conceptsLink = foundational.getByRole('link', { name: 'Concepts to learn', exact: true });
+    await conceptsLink.scrollIntoViewIfNeeded();
+    const menuPosition = await conceptsLink.evaluate((element) => element.getBoundingClientRect().top);
+    await conceptsLink.click();
+    await visible(heading(page, 'Concepts to learn', 1));
+    assert.equal(await menu.count(), 0);
+    const concepts = page.locator('#sec-0002');
+    assert.equal(await concepts.locator('.reading-topic').count(), 11);
+    assert.equal(await concepts.locator('summary').first().innerText(), 'Reference and person');
+    assert.equal(await page.locator('#sec-0001, #sec-0003, #set-0001').count(), 0);
+    const first = page.locator('#b-0004');
+    const second = page.locator('#b-0005');
+    await openDetails(first);
+    await openDetails(second);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await capture(page, `relinguapp-reading-${device}`);
+    const collapse = button(first, 'Collapse topic');
+    assert.ok(await collapse.evaluate((element) => {
+      const body = element.closest('details').querySelector('.lesson-block');
+      return element.getBoundingClientRect().top >= body.getBoundingClientRect().bottom;
+    }), 'the collapse control must sit below the lesson content');
+    await collapse.click();
+    assert.equal(await first.evaluate((element) => element.open), false);
+    assert.equal(await second.evaluate((element) => element.open), true);
+    await page.waitForFunction(() => {
+      const heading = document.querySelector('#b-0004 > summary');
+      const { top, bottom } = heading.getBoundingClientRect();
+      return top >= 0 && bottom <= innerHeight && heading === document.activeElement;
+    });
+    await back('Lesson menu').click();
+    await visible(menu);
+    await focusedAt(conceptsLink, menuPosition);
+    assert.equal(await groups.nth(1).evaluate((node) => node.open), true);
+    assert.equal(await groups.nth(2).evaluate((node) => node.open), true);
+
+    const examplesLink = menu.getByRole('link', { name: 'Examples and dialogues', exact: true });
+    await examplesLink.click();
+    const examples = page.locator('#sec-0004');
+    await visible(examples);
+    assert.equal(await examples.locator('.reading-topic').count(), 12);
+    await button(examples, 'Expand all').click();
+    await visible(examples.locator('.lesson-example').first());
+    assert.equal(await examples.locator('.lesson-example').count(), 201);
+    await page.goBack();
+    await visible(menu);
+    await page.goForward();
+    await visible(examples);
+    await back('Lesson menu').click();
+    await visible(menu);
+
+    const guided = menu.getByRole('link', { name: /^Guided practice and review/ });
+    await guided.click();
+    await visible(page.locator('#sec-0005'));
+    assert.equal(await page.locator('#sec-0005').getByRole('link', { name: 'Practice', exact: true }).count(), 4);
+    await visible(page.locator('#sec-0005').getByRole('link', { name: 'Assessment', exact: true }));
+    assert.equal(await page.locator('.lesson-question').count(), 0);
+    await back('Lesson menu').click();
+    await visible(menu);
+
+    const firstAction = menu.getByRole('link', { name: 'Start studying', exact: true });
+    assert.equal(await firstAction.getAttribute('href'), readingRoute(initialId, module.studySets[0].id));
+    const sessionId = module.studySets[1].id;
+    const sessionLink = groups.nth(2).getByRole('link', { name: module.studySets[1].title, exact: true });
+    await sessionLink.click();
+    const reading = page.locator(`#${sessionId}`);
+    await visible(reading);
+    const adjacent = page.getByRole('navigation', { name: 'Lesson navigation' });
+    assert.equal(await adjacent.getByRole('link', { name: /^Previous/ }).getAttribute('href'),
+      readingRoute(initialId, module.studySets[0].id));
+    assert.equal(await adjacent.getByRole('link', { name: /^Next/ }).getAttribute('href'),
+      readingRoute(initialId, module.studySets[2].id));
+    assert.deepEqual(await reading.locator('[data-block]').evaluateAll((nodes) => nodes.map((node) => node.dataset.block)),
+      module.studySets[1].blockIds.slice(0, 13));
+    const topic = reading.locator('#set-0002-b-0005');
+    await openDetails(topic);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await capture(page, `relinguapp-session-${device}`);
+    const inventory = reading.getByRole('link', { name: 'View words', exact: true });
+    await inventory.scrollIntoViewIfNeeded();
+    const readingPosition = await inventory.evaluate((element) => element.getBoundingClientRect().top);
+    await inventory.click();
+    await visible(page.locator('#b-0002 table'));
+    await back('Back to session').click();
+    await focusedAt(inventory, readingPosition);
+    assert.equal(await topic.evaluate((node) => node.open), true);
+
+    const practiceLink = reading.getByRole('link', { name: 'Practice', exact: true });
+    await practiceLink.scrollIntoViewIfNeeded();
+    const actionPosition = await practiceLink.evaluate((element) => element.getBoundingClientRect().top);
+    await practiceLink.click();
+    const work = await visibleWork(page, 'Practice');
+    const signature = await workSignature(work);
+    const deck = work.locator('.lesson-flashcards').first();
+    await deck.getByRole('checkbox', { name: 'I attempted recall', exact: true }).check();
+    await button(deck, 'Reveal answer').click();
+    await visible(deck.locator('.lesson-flashcard-answer'));
+    const draft = work.getByRole('textbox').first();
+    await draft.fill('draft saved during this visit');
+    const checked = work.locator('.lesson-question').filter({ hasText: 'After reading it, say' }).first();
+    await checked.getByRole('textbox').fill('forstår');
+    await button(checked, 'Check answer').click();
+    await visible(checked.getByText('Forstår expresses comprehension, and the same present works with vi.'));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await capture(page, `relinguapp-work-${device}`);
+    await back('Back to session').click();
+    await focusedAt(practiceLink, actionPosition);
+    await inventory.click();
+    await visible(page.locator('#b-0002 table'));
+    await back('Back to session').click();
+    await visible(reading);
+
+    await back('Lesson menu').click();
+    await visible(menu);
+    assert.equal(await groups.nth(2).evaluate((node) => node.open), true);
+    await visible(menu.getByRole('link', { name: 'Continue session 2', exact: true }));
+    await back('Norwegian').click();
+    await visible(heading(page, 'Norwegian', 1));
+    await page.getByRole('link', { name: 'Practice', exact: true }).click();
+    const practiceLesson = await openCourseLesson(page, module.meta.originalTitle);
+    const activityGroup = namedDetails(practiceLesson, module.studySets[1].title);
+    await openDetails(activityGroup);
+    const coursePractice = activityGroup.getByRole('link', { name: 'Practice', exact: true });
+    await coursePractice.scrollIntoViewIfNeeded();
+    const practicePosition = await coursePractice.evaluate((element) => element.getBoundingClientRect().top);
+    await coursePractice.click();
+    await visibleWork(page, 'Practice');
+    assert.deepEqual(await workSignature(work), signature);
+    assert.equal(await draft.inputValue(), 'draft saved during this visit');
+    await visible(checked.getByText('Forstår expresses comprehension, and the same present works with vi.'));
+    await visible(deck.locator('.lesson-flashcard-answer'));
+    await back('Back to practice list').click();
+    await focusedAt(coursePractice, practicePosition);
+    assert.equal(await activityGroup.evaluate((node) => node.open), true);
+
+    await page.goto(url + route);
+    await visible(menu);
+    const resume = menu.getByRole('link', { name: 'Continue session 2', exact: true });
+    await resume.click();
+    await visible(reading);
+    await openDetails(topic);
+    await topic.evaluate((node) => window.scrollTo(0, scrollY + node.getBoundingClientRect().top + 80));
+    await page.goBack();
+    await visible(menu);
+    await page.reload();
+    await visible(menu);
+    await resume.click();
+    await visible(reading);
+    assert.equal(await topic.evaluate((node) => node.open), true);
+    assert.ok(await topic.evaluate((node) => Math.abs(node.getBoundingClientRect().top + 80) <= 3),
+      'resume restores the relative reading offset after reload');
+    await page.addStyleTag({ content: 'html { font-size: 125% }' });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      'the reader should fit the viewport with enlarged text');
+    await page.goto(url + readingRoute(initialId, 'sec-0002') + '&block=b-0004');
+    await page.reload();
+    await visible(page.locator('#b-0004[open] .lesson-prose'));
+    await back('Lesson menu').click();
+    await visible(menu);
+    await visible(menu.getByRole('link', { name: 'Continue session 2', exact: true }));
+  });
+}
 
 test('Appendix B1 illustrates disclosure, safe Markdown, and concealed model audio', {
   timeout: 60_000,
@@ -598,7 +836,12 @@ test('another package and a revised module use the same navigation after a fresh
   const page = await browser.newPage();
   await page.goto(url + lessonRoute(initialId));
   await visible(heading(page, revised.module.meta.originalTitle, 1));
-  await visible(page.getByText(/Revision\s+2/i).first());
+  await openDetails(namedDetails(page, 'Lesson details'));
+  const details = namedDetails(page, 'Lesson details');
+  await visible(details.getByText('Revision', { exact: true }));
+  await visible(details.getByText('2', { exact: true }).first());
+  assert.equal(await namedDetails(page, 'Study sessions').count(), 0);
+  await page.goto(url + readingRoute(initialId, 'sec-0001'));
   const expectedAudio = page.locator('audio[src$="/fixture-replacement.wav"]');
   await openStudyBlock(page, 'sec-0001', 'b-0009');
   await visible(expectedAudio.first());

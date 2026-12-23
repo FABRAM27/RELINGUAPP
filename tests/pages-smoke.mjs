@@ -11,21 +11,24 @@ const browser = await chromium.launch({
 
 async function openDetails(details) {
   const summary = details.locator(':scope > summary')
-  if (await summary.count() && !await details.evaluate(node => node.open)) await summary.click()
+  if (await summary.count() && !(await details.evaluate(node => node.open))) await summary.click()
 }
 
-async function openStudyPlayer(page, lesson) {
-  const player = page.locator('audio:visible').first()
-  if (await player.count()) return player
-
+async function openStudyPlayer(page, lesson, modulePath) {
   const inventory = lesson.sections.find(section => section.role === 'newInventory')
   if (!inventory) return null
+  const outline = page.locator('summary').filter({ hasText: /^In this module$/ }).locator('..')
+  await openDetails(outline)
+  const sectionPath = `${modulePath}?${new URLSearchParams({ section: inventory.id })}`
+  await page.locator(`a[href="${sectionPath}"]`).click()
   const section = page.locator(`[id="${inventory.id}"]`)
-  if (await section.count()) await openDetails(section)
+  await section.waitFor()
+  const player = section.locator('audio:visible').first()
+  if (await player.count()) return player
   const tables = lesson.blocks.filter(block =>
     inventory.blockIds.includes(block.id) && block.type === 'inventoryTable')
   for (const { id } of tables) {
-    const table = page.locator(`[id="${id}"]`)
+    const table = section.locator(`[id="${id}"]`)
     if (await table.count()) {
       await openDetails(table)
       await table.locator('table').waitFor()
@@ -71,23 +74,22 @@ async function verifySite() {
   if (!audioPaths.length) return result + ' This module declares no companion audio.'
 
   // Only play recordings offered by the lesson UI. Some recordings are reserved for answer reveal.
-  const player = await openStudyPlayer(page, lesson)
+  const player = await openStudyPlayer(page, lesson, path)
   if (module.id === 'nb-PRE_A1_U01_L01' && module.revision === 1) {
     assert.ok(player, 'The original lesson must offer a recording in its study view')
   }
   if (!player) return result + ' Its study view contains no audio controls.'
   const source = await player.evaluate(node => node.src)
   assert.ok(audioPaths.includes(source), 'The player must reference a recording from the published manifest')
-  await heading.click()
+  // Click the focused page title to establish a user gesture for media playback.
+  await page.getByRole('heading', { level: 1 }).click()
   const [audioResponse] = await Promise.all([
     page.waitForResponse(source),
     player.evaluate(node => node.play()),
   ])
   assert.ok(audioResponse.ok(), `Audio returned HTTP ${audioResponse.status()}`)
-  await page.waitForFunction(() => {
-    const audio = document.querySelector('audio')
-    return audio && audio.currentTime >= Math.min(0.25, audio.duration / 2)
-  })
+  await page.waitForFunction(audio => audio.currentTime >= Math.min(0.25, audio.duration / 2),
+    await player.elementHandle())
   const played = await player.evaluate(node => ({ time: node.currentTime, duration: node.duration }))
   assert.ok(Number.isFinite(played.duration) && played.duration > 0)
   return `${result} Played ${new URL(source).pathname} (HTTP ${audioResponse.status()}, ${played.time.toFixed(3)} s of ${played.duration.toFixed(2)} s).`

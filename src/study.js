@@ -1,4 +1,4 @@
-import { element, note } from './lesson-elements.js'
+import { button, element, note } from './lesson-elements.js'
 import { createLessonContext, renderBlock, renderInventory } from './render.js'
 
 const collections = { words: 'Words', expressions: 'Expressions', reviewed: 'Previously introduced' }
@@ -13,14 +13,24 @@ function group(title, className, heading) {
 }
 
 // Avoid creating media controls or large tables until this topic is requested.
-function topic(title, body, heading = 'h3') {
-  const details = group(title, 'lesson-topic', heading)
-  details.addEventListener('toggle', function mount() {
+const pendingTopics = new WeakMap()
+
+function topic(title, body) {
+  const details = group(title, 'lesson-topic', 'h2')
+  const mount = () => {
     if (!details.open) return
+    pendingTopics.delete(details)
     details.removeEventListener('toggle', mount)
-    details.append(body())
-  })
+    details.append(body(details))
+  }
+  pendingTopics.set(details, mount)
+  details.addEventListener('toggle', mount)
   return details
+}
+
+function setTopicOpen(details, open) {
+  details.open = open
+  if (open) pendingTopics.get(details)?.()
 }
 
 export function renderVocabulary(lesson, assetBase) {
@@ -29,7 +39,7 @@ export function renderVocabulary(lesson, assetBase) {
   for (const [collection, title] of Object.entries(collections)) {
     const count = lesson.inventory[collection].length
     if (!count) continue
-    const entry = topic(title, () => renderInventory(context, collection, title), 'h2')
+    const entry = topic(title, () => renderInventory(context, collection, title))
     entry.firstChild.append(element('span', 'collection-count', count))
     node.append(entry)
   }
@@ -69,97 +79,124 @@ export function directWork(session) {
     ? session.destinations[0] : null
 }
 
-export function renderStudy(lesson, plan, path, assetBase) {
-  const context = createLessonContext(lesson, { assetBase })
-  const node = element('div', 'lesson-sections')
-  const targets = new Map()
-  const tables = new Map()
-  const inventorySection = lesson.sections.find(section => section.role === 'newInventory')
+function readingTopic(title, body) {
+  const details = topic(title, (group) => {
+    const summary = group.firstElementChild
+    const collapse = button('Collapse topic', () => {
+      group.open = false
+      summary.focus({ preventScroll: true })
+      summary.scrollIntoView({ block: 'start' })
+    }, 'lesson-button collapse-topic')
+    const footer = element('div', 'topic-footer', collapse)
+    const fragment = document.createDocumentFragment()
+    fragment.append(body(), footer)
+    return fragment
+  })
+  details.classList.add('reading-topic')
+  return details
+}
 
-  function readingBlock(id, sessionId) {
+function sectionWorkList(destinations, path, sectionId) {
+  const list = element('div', 'section-work-list')
+  const groups = new Map()
+  for (const destination of destinations) {
+    const id = destination.sessionId ?? destination.sectionId
+    if (!groups.has(id)) groups.set(id, [])
+    groups.get(id).push(destination)
+  }
+  for (const [id, group] of groups) {
+    const row = element('div', 'section-work')
+    if (id !== sectionId) {
+      const heading = element('h2', 'section-work-title', group[0].title)
+      heading.dir = 'auto'
+      row.append(heading)
+    }
+    row.append(workLinks(group, path, sectionId))
+    list.append(row)
+  }
+  return list
+}
+
+export function renderReading(lesson, plan, path, assetBase, sectionId) {
+  const context = createLessonContext(lesson, { assetBase })
+  const node = element('div', 'reading-content')
+  node.id = sectionId
+  const session = plan.sessions.find(({ id }) => id === sectionId)
+  const section = lesson.sections.find(({ id }) => id === sectionId)
+  const reading = session?.reading ?? plan.sectionReadings.get(sectionId) ?? []
+  const targets = new Map()
+  const topics = []
+  const content = element('div', 'reading-topics')
+
+  for (const id of reading) {
     const block = context.blocks.get(id)
     const collection = block?.type === 'inventoryTable' && block.data.collection
-    if (sessionId && collection && tables.has(id)) {
-      const link = action(collection === 'words' ? 'View words' : 'View expressions',
-        path(tables.get(id), { block: id, back: sessionId }), 'inventory-link')
-      link.dataset.block = id
-      return link
-    }
-    const title = block?.title || collections[collection]
-    const anchor = sessionId ? `${sessionId}-${id}` : id
-    const entry = title
-      ? topic(title, () => renderBlock(context, id, { showTitle: false, anchor: null }), sessionId ? 'h4' : 'h3')
-      : renderBlock(context, id)
-    entry.dataset.block = id
-    entry.id = anchor
-    if (title && block.language) entry.firstChild.firstChild.lang = block.language
-    return entry
-  }
-
-  for (const section of lesson.sections) {
-    const region = group(section.title, 'lesson-section', 'h2')
-    region.id = section.id
-    targets.set(section.id, region)
-    for (const id of plan.sectionReadings.get(section.id)) {
-      const entry = readingBlock(id)
-      region.append(entry)
-      const block = context.blocks.get(id)
-      if (block?.type === 'inventoryTable') {
-        tables.set(id, region.id)
+    const inventory = session && collection && lesson.sections.find(({ blockIds }) => blockIds.includes(id))
+    let entry
+    if (inventory) {
+      entry = action(collection === 'words' ? 'View words' : 'View expressions',
+        path(inventory.id, { block: id, back: session.id }), 'inventory-link')
+    } else {
+      const title = block?.title || collections[collection]
+      if (title && block.type !== 'disclosure') {
+        entry = readingTopic(title, () => renderBlock(context, id, { showTitle: false, anchor: null }))
+        if (block.language) entry.firstElementChild.firstElementChild.lang = block.language
+        topics.push(entry)
+      } else {
+        entry = renderBlock(context, id)
       }
     }
-    if (section === inventorySection && lesson.inventory.reviewed.length) {
-      region.append(topic(collections.reviewed, () => renderInventory(context, 'reviewed')))
-    }
-    for (const destination of plan.sectionDestinations.get(section.id)) {
-      const row = element('div', 'section-work')
-      if (destination.sessionId) row.append(element('span', '', destination.title))
-      row.append(workLinks([destination], path, section.id))
-      region.append(row)
-    }
-    node.append(region)
+    entry.id = session ? `${session.id}-${id}` : id
+    entry.dataset.block = id
+    targets.set(id, entry)
+    content.append(entry)
   }
 
-  const sessions = group('Study sessions', 'lesson-section study-sessions', 'h2')
-  for (const session of plan.sessions) {
-    const direct = directWork(session)
-    if (direct) {
-      const link = action(session.title, path(session.id), 'session-direct')
-      link.append(element('span', 'button', workLabels[direct.kind]))
-      sessions.append(link)
-      continue
-    }
-    const region = group(session.title, 'lesson-section session', 'h3')
-    region.id = session.id
-    targets.set(session.id, region)
-    for (const id of session.reading) region.append(readingBlock(id, session.id))
-    if (session.destinations.length) region.append(workLinks(session.destinations, path))
-    sessions.append(region)
+  if (section?.role === 'newInventory' && context.inventory.reviewed.length) {
+    const reviewed = readingTopic(collections.reviewed, () => renderInventory(context, 'reviewed'))
+    content.append(reviewed)
+    topics.push(reviewed)
   }
-  if (plan.sessions.length) node.append(sessions)
+  if (topics.length > 1) {
+    const controls = element('div', 'reading-controls')
+    controls.append(
+      button('Expand all', () => topics.forEach(details => setTopicOpen(details, true))),
+      button('Collapse all', () => topics.forEach(details => setTopicOpen(details, false))),
+    )
+    node.append(controls)
+  }
+  if (content.childElementCount) node.append(content)
 
-  let lookup
-  function select({ sectionId, blockId, back }) {
-    if (lookup) {
-      lookup.link.remove()
-      for (const group of lookup.opened) group.open = false
-      lookup = null
-    }
-    const section = targets.get(sectionId)
-    if (!section) return null
-    const entry = [...section.children].find(child => child.dataset.block === blockId)
-    const opened = [section]
-    if (section.parentElement === sessions) opened.unshift(sessions)
-    if (entry?.matches('details')) opened.push(entry)
+  const destinations = session?.destinations ?? plan.sectionDestinations.get(sectionId) ?? []
+  if (session && destinations.length) {
+    const actions = workLinks(destinations, path)
+    actions.classList.add('session-actions')
+    node.append(actions)
+  } else if (destinations.length) {
+    node.append(sectionWorkList(destinations, path, sectionId))
+  }
 
-    if (tables.has(blockId) && entry?.matches('details') && targets.has(back)) {
-      const link = action('Back to session', path(back), 'inventory-return')
-      link.dataset.return = ''
-      entry.firstChild.after(link)
-      lookup = { link, opened: opened.filter(group => !group.open) }
+  // Tab can focus a control just behind a sticky summary without scrolling it.
+  node.addEventListener('focusin', ({ target }) => {
+    const heading = target.closest('.reading-topic[open]')?.firstElementChild
+    if (!heading || heading.contains(target)) return
+    requestAnimationFrame(() => {
+      if (document.activeElement !== target) return
+      const bounds = heading.getBoundingClientRect()
+      const item = target.getBoundingClientRect()
+      if (item.top < bounds.bottom && item.bottom >= bounds.top && bounds.bottom < innerHeight) {
+        window.scrollBy({ top: item.top - bounds.bottom - 8 })
+      }
+    })
+  })
+
+  function select(blockId) {
+    const entry = targets.get(blockId)
+    if (!entry) return null
+    if (entry.matches('details')) {
+      setTopicOpen(entry, true)
+      return entry.firstElementChild
     }
-    for (const group of opened) group.open = true
-    if (!entry || entry.matches('details')) return (entry || section).firstElementChild
     if (!entry.matches('a')) entry.tabIndex = -1
     return entry
   }

@@ -23,7 +23,7 @@ Run the commands from the repository root. On a local machine, open port 3000 du
 
 ## Study, vocabulary and practice
 
-Open **Norwegian** for the curriculum. Under **Pre-A1 · First communicative actions**, select **Entering an interaction**. Expand **In this module** to jump to a section or a study session. Within a session, **View words** and **View expressions** open the original inventory. **Back to session** returns to the same reading position.
+Open **Norwegian** for the curriculum. Under **Pre-A1 · First communicative actions**, select **Entering an interaction**. The lesson menu opens separate pages for reading, study sessions, examples and guided practice. Within a session, **View words** and **View expressions** open the original inventory. **Back to session** restores the reading position. **Continue session** resumes a session using reading progress saved in this browser for the current lesson revision. Activity drafts stay in memory.
 
 The **Vocabulary** and **Practice** links above the curriculum open independent views. Expand a module to load its inventory or activities. The reader and the course-wide Practice view share the same activity page and in-memory attempts for the current module. Reloading the page or opening another module resets those attempts.
 

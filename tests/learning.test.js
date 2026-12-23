@@ -36,6 +36,33 @@ test("Lesson 1 retains each session's reading and places its complete work in on
   const plan = planLesson(lesson);
   const blocks = new Map(lesson.blocks.map((block) => [block.id, block]));
   const activities = new Map(lesson.activities.map((activity) => [activity.id, activity]));
+  const mainReferences = lesson.sections.flatMap(({ blockIds }) => blockIds);
+  const sessionReferences = lesson.studySets.flatMap(({ blockIds }) => blockIds);
+  assert.equal(mainReferences.length, 79);
+  assert.equal(new Set(mainReferences).size, 79);
+  assert.equal(sessionReferences.length, 81);
+  assert.deepEqual(new Set(sessionReferences), new Set(mainReferences));
+
+  const lessonBlocks = new Set([...plan.sectionReadings.values()].flat());
+  for (const { blockIds } of plan.destinations.values()) {
+    for (const blockId of blockIds) lessonBlocks.add(blockId);
+  }
+  assert.deepEqual(lessonBlocks, new Set(mainReferences));
+
+  for (const [index, session] of plan.sessions.entries()) {
+    const authored = lesson.studySets[index].blockIds;
+    const sessionReading = new Set(session.reading);
+    const sessionWork = new Set(session.destinations.flatMap(({ blockIds }) => blockIds));
+    assert.deepEqual(session.reading, authored.filter(id => sessionReading.has(id)));
+    assert.ok(authored.every(id => sessionReading.has(id) || sessionWork.has(id)));
+    for (const { blockIds } of session.destinations) {
+      const inSession = new Set(blockIds);
+      const authoredWork = authored.filter(id => !sessionReading.has(id));
+      const authoredWorkSet = new Set(authoredWork);
+      assert.deepEqual(blockIds.filter(id => authoredWorkSet.has(id)), authoredWork.filter(id => inSession.has(id)));
+    }
+  }
+
   const actual = plan.sessions.map((session) => {
     assert.equal(session.destinations.length, 1);
     const [{ kind, blockIds, activityIds }] = session.destinations;
