@@ -133,17 +133,21 @@ function loadCatalogue() {
 function loadModule(entry) {
   if (activeLesson?.modulePath === entry.modulePath) return Promise.resolve(activeLesson.lesson)
   if (recentModule?.path === entry.modulePath) return recentModule.request
-  const request = getJson(contentUrl(entry.modulePath)).then((data) => {
-    if (data.meta?.moduleId !== entry.id || !Array.isArray(data.sections) || !data.sections.length) {
-      throw new Error('The selected module is invalid')
-    }
-    return data
-  }).catch((error) => {
+  const request = fetchModule(entry).catch((error) => {
     if (recentModule?.request === request) recentModule = undefined
     throw error
   })
   recentModule = { path: entry.modulePath, request }
   return request
+}
+
+async function fetchModule(entry, options) {
+  const data = await getJson(contentUrl(entry.modulePath), options)
+  if (data.meta?.moduleId !== entry.id || data.meta.revision !== entry.revision ||
+      !Array.isArray(data.sections) || !data.sections.length) {
+    throw new Error('The published module does not match the catalogue')
+  }
+  return data
 }
 
 function levelEntries(level) {
@@ -306,10 +310,15 @@ function moduleList(language, modules, level, unit) {
   return list
 }
 
-function libraryList(language, modules, tool) {
+function libraryList(language, modules, tool, unit, level) {
   const list = element('div', 'library-list')
   for (const module of modules) {
     const row = accordion('', 'library-module', false)
+    if (module.type === 'lesson' && unit) {
+      row.dataset.moduleId = module.id
+      row.dataset.levelId = level.id
+      row.dataset.unitId = unit.id
+    }
     const summary = row.firstChild
     summary.append(element('span', 'module-kind', moduleName(module)), element('span', 'module-title', module.title))
     summary.setAttribute('aria-label', module.title)
@@ -343,13 +352,49 @@ function libraryList(language, modules, tool) {
 
 const courseTools = { vocabulary: 'Vocabulary', practice: 'Practice' }
 
+function ankiExportButton(language, view, tool) {
+  const status = element('span', 'export-launch-status')
+  status.setAttribute('role', 'status')
+  let opening = false
+  const trigger = button('Export', async () => {
+    if (opening) return
+    opening = true
+    trigger.setAttribute('aria-busy', 'true')
+    status.textContent = ''
+    try {
+      const { openAnkiDialog } = await import('./anki-dialog.js')
+      if (!trigger.isConnected) return
+      const opened = tool === 'vocabulary' ?
+        [...view.querySelectorAll('.library-module[open][data-module-id]')]
+          .filter(row => !row.parentElement.closest('details:not([open])')) : []
+      const lessonContext = opened.length === 1 ? opened[0].dataset : undefined
+      openAnkiDialog({ language, loadModule: fetchModule, levelName, trigger, lessonContext })
+    } catch {
+      status.textContent = 'Export could not open. Select Export to try again.'
+    } finally {
+      opening = false
+      trigger.removeAttribute('aria-busy')
+    }
+  })
+  trigger.classList.add('export-launch')
+  const icon = element('span', 'export-launch-icon', '↓')
+  icon.setAttribute('aria-hidden', 'true')
+  trigger.prepend(icon)
+  return [trigger, status]
+}
+
 function courseView(language, tool) {
   const view = element('div', 'container inner-page')
   const trail = [{ label: 'Courses', href: HOME }]
   const groups = element('section', 'course-levels')
   if (tool) {
     trail.push({ label: language.name, href: coursePath(language) }, { label: courseTools[tool], current: true })
-    view.append(crumb(trail), pageHeading(courseTools[tool]))
+    const header = pageHeading(courseTools[tool])
+    if (tool === 'vocabulary') {
+      header.classList.add('export-heading')
+      header.append(...ankiExportButton(language, view, tool))
+    }
+    view.append(crumb(trail), header)
     groups.classList.add('course-library-view')
     groups.setAttribute('aria-label', language.name)
   } else {
@@ -359,6 +404,7 @@ function courseView(language, tool) {
     for (const [id, title] of Object.entries(courseTools)) {
       nav.append(link(title, `${coursePath(language)}/${id}`, 'button'))
     }
+    nav.append(...ankiExportButton(language, view, tool))
     view.append(crumb(trail), pageHeading(language.name, courseVarieties(language)), nav)
     const heading = element('h2', '', 'Curriculum')
     heading.id = 'curriculum-heading'
@@ -368,7 +414,7 @@ function courseView(language, tool) {
 
   for (const level of language.levels) {
     const list = (modules, unit) => tool
-      ? libraryList(language, modules, tool)
+      ? libraryList(language, modules, tool, unit, level)
       : moduleList(language, modules, level, unit)
     const group = accordion(levelName(level.id), 'level-group', !tool)
     for (const unit of level.units ?? []) {

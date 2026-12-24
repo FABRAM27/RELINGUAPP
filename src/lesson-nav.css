@@ -406,3 +406,12 @@
   border-width: 1.5px 1.5px 0 0;
   transform: rotate(-45deg) translateY(1px);
 }
+
+.vocabulary-examples {
+  margin-inline-start: 12px;
+  padding-inline: 8px 12px;
+}
+
+.collection-list > .lesson-topic > .lesson-note {
+  padding-inline: 12px;
+}

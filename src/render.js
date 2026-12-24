@@ -40,9 +40,9 @@ function formView(context, id, condition) {
   return node;
 }
 
-function inventoryView(context, collection, title) {
+function inventoryView(context, collection, title, entries = context.inventory[collection]) {
   const expressions = collection === "expressions";
-  const rows = context.inventory[collection].map((entry) => {
+  const rows = entries.map((entry) => {
     const reference = element("div", "lesson-reference");
     reference.append(
       element("strong", "", expressions ? entry.referenceExpression : entry.headword),
@@ -80,23 +80,23 @@ function reviewedInventory(context) {
   return table(["ID", "Meaning", "Target language", "Introduced in"], rows, "Reviewed vocabulary and expressions");
 }
 
-export function renderInventory(context, collection, title) {
+export function renderInventory(context, collection, title, entries) {
   const node = element("div", "lesson-block lesson-block--inventoryTable");
   node.append(collection === "reviewed"
     ? reviewedInventory(context)
-    : inventoryView(context, collection, title));
+    : inventoryView(context, collection, title, entries));
   return node;
 }
 
-function examplesView(context, block) {
+function examplesView(context, block, { exampleRecords = block.data.exampleIds.map(id => context.examples.get(id)) } = {}) {
   const node = element("ol", "lesson-examples");
-  for (const id of block.data.exampleIds) {
-    const example = context.examples.get(id);
+  for (const example of exampleRecords) {
     if (!example) {
       node.append(element("li", "", "This example is unavailable."));
       continue;
     }
     const entry = element("li", "lesson-example");
+    entry.dataset.exampleId = example.id;
     if (example.speaker) entry.append(element("p", "lesson-speaker", example.speaker));
     entry.append(
       tagged(example.target, "p", "lesson-example-target"),
@@ -252,12 +252,12 @@ const renderers = {
   },
   disclosure: disclosureView,
   flashcards: flashcardsView,
-  activity: (context, block, activityIds = block.data.activityIds) => {
+  activity: (context, block, { activityIds = block.data.activityIds }) => {
     const group = element("div");
     for (const id of activityIds) group.append(renderActivity(context, id));
     return group;
   },
-  extension: (context, block, activityIds = block.data.activityIds) => {
+  extension: (context, block, { activityIds = block.data.activityIds }) => {
     const fallback = element("div");
     fallback.append(note(`Interactive extension unavailable: ${block.data.extensionId}.`));
     fallback.append(element("p", "", block.accessText));
@@ -267,7 +267,7 @@ const renderers = {
   },
 };
 
-export function renderBlock(context, id, { activityIds, showTitle = true, anchor = id } = {}) {
+export function renderBlock(context, id, { activityIds, exampleRecords, showTitle = true, anchor = id } = {}) {
   const block = context.blocks.get(id);
   if (!block) return note("This learning block is unavailable.");
   const article = element("article", `lesson-block lesson-block--${block.type}`);
@@ -282,7 +282,7 @@ export function renderBlock(context, id, { activityIds, showTitle = true, anchor
     article.append(note(block.purpose));
   }
   const render = Object.hasOwn(renderers, block.type) && renderers[block.type];
-  article.append(render ? render(context, block, activityIds) : note("This learning component is unavailable."));
+  article.append(render ? render(context, block, { activityIds, exampleRecords }) : note("This learning component is unavailable."));
   if (block.type === "media" && !block.data.resourceIds.some((resourceId) =>
     context.supportAnswerResources?.has(resourceId) || context.supportStimuli?.has(resourceId))) {
     article.append(note(block.accessText));

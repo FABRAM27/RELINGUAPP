@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -903,4 +903,406 @@ test('another package and a revised module use the same navigation after a fresh
     workRoute(exit.meta.moduleId, exit.sections[0].id, 'assessment'),
   ));
   await visibleWork(page, 'Assessment');
+});
+
+const ankiDirectives = [
+  '#separator:pipe',
+  '#html:false',
+  '#notetype column:1',
+  '#deck column:2',
+  '#tags column:5',
+];
+
+function parseAnkiDownload(bytes) {
+  assert.ok(!bytes.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf])), 'no UTF-8 byte-order mark');
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  const header = ankiDirectives.join('\n') + '\n';
+  assert.ok(text.startsWith(header), 'exact Anki directives');
+  assert.ok(text.endsWith('|\n'), 'last record has an empty tags field and newline');
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+  for (let index = header.length; index < text.length; index++) {
+    const character = text[index];
+    if (quoted) {
+      if (character !== '"') field += character;
+      else if (text[index + 1] === '"') {
+        field += '"';
+        index++;
+      } else {
+        quoted = false;
+        assert.match(text[index + 1] ?? '', /^[|\n]$/);
+      }
+    } else if (character === '"') {
+      assert.equal(field, '', 'opening quote must start a field');
+      quoted = true;
+    } else if (character === '|' || character === '\n') {
+      if (character === '\n') {
+        assert.equal(field, '', 'empty tags field');
+        assert.equal(row.length, 4, 'one Anki note has exactly five columns');
+        rows.push([...row, field]);
+        row = [];
+      } else row.push(field);
+      field = '';
+    } else {
+      assert.notEqual(character, '\r', 'record separators use LF');
+      field += character;
+    }
+  }
+  assert.equal(quoted, false);
+  assert.equal(field, '');
+  assert.deepEqual(row, []);
+  assert.ok(!/\[sound:|<audio|^#separator:/im.test(text.slice(header.length)), 'no media or repeated directives');
+  return rows;
+}
+
+async function ankiDownload(page, dialog) {
+  const downloaded = page.waitForEvent('download');
+  await button(dialog, 'Download .txt').click();
+  const file = await downloaded;
+  assert.equal(await file.failure(), null);
+  return { filename: file.suggestedFilename(), rows: parseAnkiDownload(await readFile(await file.path())) };
+}
+
+function collectionRows(lesson) {
+  return lesson.locator('.collection-list > details > summary');
+}
+
+async function exampleRows(scope) {
+  return scope.locator('.lesson-example').evaluateAll((items) => items.map((item) => ({
+    id: item.dataset.exampleId,
+    english: item.querySelector('.lesson-example-translation').textContent,
+    target: item.querySelector('.lesson-example-target').textContent,
+    language: item.querySelector('.lesson-example-target').lang,
+    dir: item.querySelector('.lesson-example-target').dir,
+    speaker: item.querySelector('.lesson-speaker')?.textContent ?? null,
+    audio: [...item.querySelectorAll('audio')].map((audio) => audio.getAttribute('src')),
+  })));
+}
+
+const mediaRequested = (url) => /\.(?:zip|wav|mp3|ogg|m4a|mp4|webm)(?:\?|$)/i.test(url);
+
+test('Vocabulary preserves authored examples and exports only the learner’s final selection', {
+  timeout: 90_000,
+  skip: !originalPresent && 'The original lesson revision is absent from the checkout.',
+}, async (t) => {
+  const options = await temporaryPublication(t, { authentic: true });
+  await publish(options);
+  const { browser, url } = await browserSetup(t, options);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const requestedMedia = [];
+  page.on('request', (request) => {
+    if (mediaRequested(request.url())) requestedMedia.push(request.url());
+  });
+
+  await page.goto(url + courseRoute + '/vocabulary');
+  await visible(heading(page, 'Vocabulary', 1));
+  const beforeExpansion = await page.evaluate(() => performance.getEntriesByType('resource')
+    .filter(({ name }) => name.includes('/content/releases/')).length);
+  assert.equal(beforeExpansion, 0, 'opening Vocabulary does not load lesson JSON');
+
+  const { module } = await readInitialPackage();
+  const lesson = await openCourseLesson(page, module.meta.originalTitle);
+  const rows = collectionRows(lesson);
+  await visible(rows.nth(2));
+  assert.deepEqual((await rows.allTextContents()).map((text) => text.replace(/\s/g, '')), [
+    'Words60', 'Expressions5', 'Examples201',
+  ]);
+  const words = namedDetails(lesson, 'Words');
+  const expressions = namedDetails(lesson, 'Expressions');
+  const examples = namedDetails(lesson, 'Examples');
+  assert.equal(await lesson.locator('.collection-list > details[open]').count(), 0);
+
+  await openDetails(words);
+  await openDetails(examples);
+  assert.ok(await words.evaluate((details) => details.open));
+  assert.equal(await expressions.evaluate((details) => details.open), false);
+  const groups = examples.locator('details[data-block]');
+  assert.equal(await groups.count(), 12);
+  assert.equal(await examples.locator('.lesson-example').count(), 0, 'only opened groups render examples');
+  const blockIds = module.sections.find(({ role }) => role === 'examples').blockIds;
+  assert.deepEqual(await groups.evaluateAll((details) => details.map((group) => group.dataset.block)), blockIds);
+  for (const group of await groups.all()) await openDetails(group);
+  const original = await browser.newPage();
+  await original.goto(url + readingRoute(initialId, 'sec-0004'));
+  const sourceGroups = original.locator('#sec-0004');
+  await visible(sourceGroups);
+  await button(sourceGroups, 'Expand all').click();
+  const authoredRows = await exampleRows(sourceGroups);
+  assert.equal(authoredRows.length, 201);
+  assert.equal(new Set(authoredRows.map(({ id }) => id)).size, 201);
+  assert.deepEqual(await exampleRows(examples), authoredRows);
+  assert.ok(authoredRows.some(({ speaker }) => speaker));
+  assert.ok(authoredRows.some(({ audio }) => audio.length));
+  await original.close();
+  await button(groups.first(), 'Collapse topic').click();
+  assert.equal(await groups.first().evaluate((details) => details.open), false);
+  assert.ok(await groups.nth(1).evaluate((details) => details.open));
+
+  const opener = button(page, 'Export');
+  await opener.scrollIntoViewIfNeeded();
+  const position = await page.evaluate(() => window.scrollY);
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Export to Anki', exact: true });
+  await visible(dialog);
+  assert.deepEqual(await dialog.getByRole('checkbox').evaluateAll((nodes) =>
+    nodes.map((checkbox) => [checkbox.labels[0].textContent.trim(), checkbox.checked])), [
+    ['Vocabulary', false], ['Expressions', false], ['Example sentences', false],
+  ]);
+  assert.ok(await dialog.getByRole('checkbox', { name: 'Vocabulary', exact: true })
+    .evaluate((checkbox) => document.activeElement === checkbox));
+  assert.equal(await dialog.getByRole('radio').count(), 0);
+  assert.equal(await dialog.getByLabel('Anki note type', { exact: true }).isVisible(), false);
+  await page.keyboard.press('Tab');
+  assert.ok(await dialog.getByRole('checkbox', { name: 'Expressions', exact: true })
+    .evaluate((checkbox) => document.activeElement === checkbox));
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.ok(await opener.evaluate((control) => control === document.activeElement));
+  assert.equal(await page.evaluate(() => window.scrollY), position);
+  assert.ok(await examples.evaluate((details) => details.open));
+  assert.ok(await groups.nth(1).evaluate((details) => details.open));
+
+  await opener.click();
+  await visible(dialog);
+  await button(dialog, 'Select all').click();
+  assert.equal(await dialog.getByRole('checkbox', { checked: true }).count(), 3);
+  await dialog.getByRole('radio', { name: 'Lesson', exact: true }).check();
+  await dialog.getByRole('combobox', { name: 'Level', exact: true }).selectOption('PRE_A1');
+  await dialog.getByRole('combobox', { name: 'Unit', exact: true }).selectOption('PRE_A1_U01');
+  await dialog.getByRole('combobox', { name: 'Lesson', exact: true }).selectOption(initialId);
+  const noteType = 'Relinguapp 日本語 custom';
+  await dialog.getByLabel('Anki note type', { exact: true }).fill(noteType);
+  await visible(dialog.locator('.anki-preview').getByText(/232\s+notes?/i).first());
+
+  await dialog.getByRole('checkbox', { name: 'Vocabulary', exact: true }).uncheck();
+  await dialog.getByRole('checkbox', { name: 'Expressions', exact: true }).uncheck();
+  const preview = dialog.locator('.anki-preview');
+  await visible(preview.getByText(/167\s+notes?/i).first());
+  await visible(preview.getByText(/34\s+repeated pairs? omitted/i).first());
+  const selected = dialog.getByRole('checkbox', { name: 'Example sentences', exact: true });
+  await selected.uncheck();
+  assert.equal(await preview.isVisible(), false);
+  assert.equal(await button(dialog, 'Download .txt').count(), 0);
+  await selected.check();
+  await visible(preview.getByText(/167\s+notes?/i).first());
+  const path = 'Relinguapp::Norwegian (nb)::Example Sentences::Pre-A1 Unit 01::Lesson 01';
+  const name = 'Relinguapp_nb_PRE_A1_U01_L01_examples.txt';
+  const deckPaths = namedDetails(preview, 'View deck paths');
+  await openDetails(deckPaths);
+  assert.deepEqual(await deckPaths.locator('li').allTextContents(), [path]);
+  await openDetails(namedDetails(preview, 'Export details'));
+  await visible(preview.getByText(name, { exact: true }));
+  const file = await ankiDownload(page, dialog);
+  assert.equal(file.filename, name);
+
+  const pairs = new Map();
+  for (const { english, target } of authoredRows) pairs.set(JSON.stringify([english, target]), [english, target]);
+  assert.equal(pairs.size, 167);
+  assert.deepEqual(file.rows, [...pairs.values()].map(([english, target]) => [noteType, path, english, target, '']));
+  assert.deepEqual(requestedMedia, [], 'browsing and export defer lesson media playback');
+  await dialog.waitFor({ state: 'hidden' });
+  await openDetails(groups.first());
+  assert.equal((await exampleRows(examples)).length, 201);
+  assert.ok(await words.evaluate((details) => details.open));
+  assert.ok(await examples.evaluate((details) => details.open));
+});
+
+test('mobile exports include unopened current lessons and ignore stale or failed requests', {
+  timeout: 90_000,
+}, async (t) => {
+  const options = await temporaryPublication(t);
+  await publish(options);
+  const { module, files } = await technicalLesson();
+  const revised = revisedLessonFixture(module, files);
+  revised.module.examples[0].english = 'The revised marker is here.';
+  revised.module.examples[0].target = { lang: 'nb', value: 'Det reviderte merket er her.' };
+  revised.module.examples[0].resourceIds = ['r-0001'];
+
+  const second = nextLessonFixture(module);
+  second.examples[0].english = 'Say "yes" | "no"';
+  second.examples[0].target = { lang: 'nb', value: 'はい | いいえ\nJa eller nei.' };
+  second.examples[0].speaker = 'B';
+  second.examples[0].resourceIds = ['r-0002'];
+
+  const empty = JSON.parse(JSON.stringify(second).replaceAll('PRE_A1_U01_L02', 'PRE_A1_U01_L03'));
+  Object.assign(empty.meta, {
+    originalTitle: 'Technical fixture · No teaching examples',
+    unitLessonNumber: 3,
+    levelLessonNumber: 3,
+    coursePosition: 3,
+  });
+  empty.alignment.prerequisites = [second.meta.universalModuleId];
+  // Keep the record required by the validated inventory as assessment material.
+  empty.blocks.find(({ type }) => type === 'examples').subject = 'assessment';
+
+  for (const [lesson, media] of [[revised.module, revised.files], [second, files], [empty, files]]) {
+    await writeFixtureArchive(join(options.lessonsRoot, 'nb', `${lesson.meta.moduleId}.zip`), lesson, media);
+  }
+  await publish(options);
+
+  const { browser, url } = await browserSetup(t, options);
+  const page = await browser.newPage({
+    viewport: { width: 360, height: 800 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const media = [];
+  const moduleRequests = [];
+  page.on('request', (request) => {
+    const url = request.url();
+    if (mediaRequested(url)) media.push(url);
+    if (url.includes('/content/releases/') && url.endsWith('.json')) moduleRequests.push(url);
+  });
+
+  await page.goto(url + courseRoute);
+  await visible(heading(page, 'Norwegian', 1));
+  const opener = button(page, 'Export');
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Export to Anki', exact: true });
+  await visible(dialog);
+  assert.equal(await dialog.getByRole('radio').count(), 0);
+  assert.deepEqual(moduleRequests, []);
+  const exampleChoice = dialog.getByRole('checkbox', { name: 'Example sentences', exact: true });
+  await exampleChoice.check();
+  const scope = (target) => dialog.getByRole('radio', { name: target, exact: true });
+  await scope('Lesson').check();
+  const level = dialog.getByRole('combobox', { name: 'Level', exact: true });
+  const unit = dialog.getByRole('combobox', { name: 'Unit', exact: true });
+  const lessonList = dialog.getByRole('combobox', { name: 'Lesson', exact: true });
+  const noteType = dialog.getByLabel('Anki note type', { exact: true });
+  const download = button(dialog, 'Download .txt');
+  await level.selectOption('PRE_A1');
+  await unit.selectOption('PRE_A1_U01');
+  await noteType.fill('   ');
+  assert.ok(!await download.isEnabled());
+  await noteType.fill('Basic — 学習');
+
+  const requestStarted = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const requestFinished = Promise.withResolvers();
+  t.after(() => release.resolve());
+  let delayFirst = true;
+  let failSecond = true;
+  await page.route('**/content/releases/**/*.json', async (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-1).replace(/\.json$/, '');
+    if (id === initialId && delayFirst) {
+      delayFirst = false;
+      requestStarted.resolve();
+      await release.promise;
+      try {
+        await route.continue();
+      } finally {
+        requestFinished.resolve();
+      }
+      return;
+    }
+    if (id === secondId && failSecond) {
+      failSecond = false;
+      await route.fulfill({ status: 503, body: 'Temporary fixture failure' });
+      return;
+    }
+    await route.continue();
+  });
+
+  await lessonList.selectOption(initialId);
+  await requestStarted.promise;
+  await visible(dialog.getByRole('status').filter({ hasText: /Preparing/i }));
+  await scope('Entire course').check();
+  assert.ok(await exampleChoice.isChecked());
+  assert.equal(await level.isVisible(), false);
+  assert.equal(await unit.isVisible(), false);
+  assert.equal(await lessonList.isVisible(), false);
+  const retry = button(dialog, 'Try again');
+  await visible(retry);
+  await visible(dialog.getByRole('status').filter({ hasText: second.meta.originalTitle }));
+  assert.ok(!await download.isEnabled());
+  await retry.click();
+
+  const preview = dialog.locator('.anki-preview');
+  await visible(preview.getByText(/2\s+notes?/i).first());
+  assert.ok(await download.isEnabled());
+  await noteType.fill('Basic\nAnother name');
+  assert.ok(!await download.isEnabled());
+  await visible(dialog.getByRole('status').filter({ hasText: /line break or control character/i }));
+  await noteType.fill('Basic — 学習');
+  release.resolve();
+  await requestFinished.promise;
+  await visible(preview.getByText(/2\s+notes?/i).first());
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.ok(await dialog.evaluate((modal) => modal.scrollWidth <= modal.clientWidth + 1));
+  const courseExport = await ankiDownload(page, dialog);
+  assert.equal(courseExport.filename, 'Relinguapp_nb_course_examples.txt');
+  const base = 'Relinguapp::Norwegian (nb)::Example Sentences::Pre-A1 Unit 01::Lesson';
+  assert.deepEqual(courseExport.rows, [
+    ['Basic — 学習', `${base} 01`, revised.module.examples[0].english, revised.module.examples[0].target.value, ''],
+    ['Basic — 学習', `${base} 02`, second.examples[0].english, second.examples[0].target.value, ''],
+  ]);
+  assert.ok([initialId, secondId, empty.meta.moduleId].every((id) =>
+    moduleRequests.some((request) => request.endsWith(`/${id}.json`))));
+  assert.deepEqual(media, []);
+
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.getByRole('link', { name: 'Vocabulary', exact: true }).click();
+  await visible(heading(page, 'Vocabulary', 1));
+
+  const first = await openCourseLesson(page, revised.module.meta.originalTitle);
+  const next = await openCourseLesson(page, second.meta.originalTitle);
+  let failEmptyLesson = true;
+  await page.route(`**/${empty.meta.moduleId}.json`, async (route) => {
+    if (failEmptyLesson) {
+      failEmptyLesson = false;
+      await route.fulfill({ status: 503, body: 'Temporary fixture failure' });
+    } else await route.continue();
+  });
+  const noExamples = await openCourseLesson(page, empty.meta.originalTitle);
+  await visible(noExamples.getByRole('alert').filter({ hasText: /could not load/i }));
+  assert.equal(await collectionRows(noExamples).count(), 0, 'a failed load is not a zero count');
+  await button(noExamples, 'Try again').click();
+  await visible(collectionRows(noExamples).nth(2));
+  const expectCounts = async (section, words, examples) => assert.deepEqual(
+    (await collectionRows(section).allTextContents()).map((text) => text.replace(/\s/g, '')),
+    [`Words${words}`, 'Expressions0', `Examples${examples}`],
+  );
+  await expectCounts(first, 1, 1);
+  await expectCounts(next, 1, 1);
+  await expectCounts(noExamples, 1, 0);
+
+  for (const entry of [first, next]) {
+    const examples = namedDetails(entry, 'Examples');
+    await openDetails(examples);
+    await openDetails(examples.locator('details[data-block]').first());
+  }
+  await openDetails(namedDetails(noExamples, 'Examples'));
+  await visible(noExamples.getByText(/No example sentences/i));
+  const revisedExamples = await exampleRows(first);
+  const nextExamples = await exampleRows(next);
+  assert.equal(revisedExamples[0].id, nextExamples[0].id);
+  assert.equal(revisedExamples[0].english, revised.module.examples[0].english);
+  assert.equal(nextExamples[0].english, second.examples[0].english);
+  assert.equal(nextExamples[0].speaker, 'B');
+  assert.match(revisedExamples[0].audio[0], /fixture-replacement\.wav$/);
+  assert.match(nextExamples[0].audio[0], /fixture-2\.wav$/);
+  const controls = next.locator('.lesson-example audio');
+  await controls.evaluate((audio) => audio.play());
+  await page.waitForFunction(() => [...document.querySelectorAll('audio')]
+    .some((audio) => audio.currentTime > 0 && audio.src.endsWith('fixture-2.wav')));
+
+  await button(page, 'Export').click();
+  await visible(dialog);
+  await exampleChoice.check();
+  await scope('Lesson').check();
+  await level.selectOption('PRE_A1');
+  await unit.selectOption('PRE_A1_U01');
+  await lessonList.selectOption(empty.meta.moduleId);
+  await noteType.fill('Basic');
+  await visible(dialog.getByText(/No (?:eligible|matching|example)|nothing to export/i).first());
+  assert.ok(!await download.isEnabled());
+  await button(dialog, 'Cancel').click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.ok(await first.evaluate((details) => details.open));
+  assert.ok(await next.evaluate((details) => details.open));
+  assert.ok(await noExamples.evaluate((details) => details.open));
 });

@@ -1,5 +1,6 @@
 import { button, element, note } from './lesson-elements.js'
 import { createLessonContext, renderBlock, renderInventory } from './render.js'
+import { teachingRecords } from './teaching-records.js'
 
 const collections = { words: 'Words', expressions: 'Expressions', reviewed: 'Previously introduced' }
 export const workLabels = { practice: 'Practice', assessment: 'Assessment' }
@@ -15,8 +16,8 @@ function group(title, className, heading) {
 // Avoid creating media controls or large tables until this topic is requested.
 const pendingTopics = new WeakMap()
 
-function topic(title, body) {
-  const details = group(title, 'lesson-topic', 'h2')
+function topic(title, body, heading = 'h2') {
+  const details = group(title, 'lesson-topic', heading)
   const mount = () => {
     if (!details.open) return
     pendingTopics.delete(details)
@@ -36,15 +37,48 @@ function setTopicOpen(details, open) {
 export function renderVocabulary(lesson, assetBase) {
   const context = createLessonContext(lesson, { assetBase })
   const node = element('div', 'collection-list')
-  for (const [collection, title] of Object.entries(collections)) {
-    const count = lesson.inventory[collection].length
-    if (!count) continue
-    const entry = topic(title, () => renderInventory(context, collection, title))
-    entry.firstChild.append(element('span', 'collection-count', count))
-    node.append(entry)
+  const ordinaryLesson = lesson.meta.moduleType === 'lesson'
+  const records = teachingRecords(lesson, ordinaryLesson ? undefined : ['words', 'expressions'])
+  for (const collection of ['words', 'expressions']) {
+    const title = collections[collection]
+    const entries = records[collection]
+    if (entries.length || ordinaryLesson) {
+      node.append(countedTopic(title, entries.length, () => entries.length
+        ? renderInventory(context, collection, title, entries)
+        : note(`No ${title.toLowerCase()} in this module.`)))
+    }
+  }
+  if (ordinaryLesson) {
+    node.append(countedTopic('Examples', records.exampleCount,
+      () => vocabularyExamples(context, records.exampleGroups)))
+  }
+  const { reviewed } = lesson.inventory
+  if (reviewed.length) {
+    node.append(countedTopic(collections.reviewed, reviewed.length, () => renderInventory(context, 'reviewed')))
   }
   if (!node.childElementCount) node.append(note('No vocabulary in this module.'))
   return node
+}
+
+function countedTopic(title, count, body) {
+  const entry = topic(title, body)
+  entry.firstChild.append(element('span', 'collection-count', count))
+  return entry
+}
+
+function vocabularyExamples(context, groups) {
+  if (!groups.length) return note('No example sentences in this module.')
+  const list = element('div', 'vocabulary-examples')
+  for (const { blockId, title, records } of groups) {
+    const heading = title || 'Teaching examples'
+    const group = readingTopic(heading, () =>
+      renderBlock(context, blockId, { exampleRecords: records, showTitle: false, anchor: null }), 'h3')
+    group.dataset.block = blockId
+    const { language } = context.blocks.get(blockId)
+    if (language) group.querySelector('h3').lang = language
+    list.append(group)
+  }
+  return list
 }
 
 function action(label, href, className = 'button') {
@@ -79,7 +113,7 @@ export function directWork(session) {
     ? session.destinations[0] : null
 }
 
-function readingTopic(title, body) {
+function readingTopic(title, body, headingLevel) {
   const details = topic(title, (group) => {
     const summary = group.firstElementChild
     const collapse = button('Collapse topic', () => {
@@ -91,8 +125,21 @@ function readingTopic(title, body) {
     const fragment = document.createDocumentFragment()
     fragment.append(body(), footer)
     return fragment
-  })
+  }, headingLevel)
   details.classList.add('reading-topic')
+  // Tab can focus a control just behind the sticky summary without scrolling it.
+  details.addEventListener('focusin', ({ target }) => {
+    const heading = details.firstElementChild
+    if (heading.contains(target)) return
+    requestAnimationFrame(() => {
+      if (document.activeElement !== target) return
+      const bounds = heading.getBoundingClientRect()
+      const item = target.getBoundingClientRect()
+      if (item.top < bounds.bottom && item.bottom >= bounds.top && bounds.bottom < innerHeight) {
+        window.scrollBy({ top: item.top - bounds.bottom - 8 })
+      }
+    })
+  })
   return details
 }
 
@@ -175,20 +222,6 @@ export function renderReading(lesson, plan, path, assetBase, sectionId) {
   } else if (destinations.length) {
     node.append(sectionWorkList(destinations, path, sectionId))
   }
-
-  // Tab can focus a control just behind a sticky summary without scrolling it.
-  node.addEventListener('focusin', ({ target }) => {
-    const heading = target.closest('.reading-topic[open]')?.firstElementChild
-    if (!heading || heading.contains(target)) return
-    requestAnimationFrame(() => {
-      if (document.activeElement !== target) return
-      const bounds = heading.getBoundingClientRect()
-      const item = target.getBoundingClientRect()
-      if (item.top < bounds.bottom && item.bottom >= bounds.top && bounds.bottom < innerHeight) {
-        window.scrollBy({ top: item.top - bounds.bottom - 8 })
-      }
-    })
-  })
 
   function select(blockId) {
     const entry = targets.get(blockId)

@@ -31,6 +31,21 @@ The browser builds these views from the published module JSON. `src/learning.js`
 
 The app serves Google Sans from the bundled Google Fonts Latin and Latin Extended subsets. The [SIL Open Font License](public/fonts/google-sans-OFL.txt) is included in the static build. System fonts cover missing glyphs and scripts.
 
+## Browse examples and export to Anki
+
+Open a language’s **Vocabulary** page, then expand a level, unit and lesson. **Words**, **Expressions** and **Examples** open separately. Example groups retain their authored order, speakers, translations and audio. Previously introduced material appears below these three collections when available.
+
+1. Select **Export** on the language curriculum or Vocabulary page. Choose any combination of **Vocabulary**, **Expressions** and **Example sentences** first. Example sentences include translated dialogue turns.
+2. Choose **Lesson**, **Unit** or **Entire course**. Then choose the level, unit and lesson as needed. Export includes ordinary published lessons in the active language and scope, including unopened lessons.
+3. Enter the exact name of an existing Anki note type, such as `Basic`. Its first two fields should be English and the target language. Check the name and field order in **Tools → Manage Note Types** in Anki. Your Anki template controls the cards and their playback.
+4. Review the note count, deck paths and sample pairs. Select **Download .txt**. The browser prepares one UTF-8 text file from published lesson JSON.
+
+In Anki 2.1.54 or newer, use **File → Import** and choose the downloaded file. Check the pipe separator and field preview before importing. The file specifies the note type, lesson deck and empty tags field. Anki maps the two ordinary fields in order. If the import cannot resolve the note type, check the exact name in **Manage Note Types** and export again. The sample rows contain text pairs. In-app media and example context remain available in Relinguapp.
+
+A word or expression with several distinct target forms produces one row with the forms joined by comma and space in their authored order. Export keeps the first identical English–target pair within each deck. It keeps the same pair in other lesson or category decks, and keeps different translations of the same English prompt. For example, **Entering an interaction**, revision 1, browses 201 examples and exports 167 example notes after omitting 34 repeated pairs. **Export details** reports omissions and matching prompts. Anki matches imports using the first field. Review **Note type and deck** when you want matching prompts in different decks, and choose the existing-note behavior carefully if a single deck has several translations for one prompt. Anki’s template and import settings determine the final card and note counts.
+
+[Anki text import and duplicate matching](https://docs.ankiweb.net/manual/importing/text-files) · [Decks, notes and card templates](https://docs.ankiweb.net/manual/getting-started)
+
 ## Update educational content
 
 1. Obtain a reviewed, complete ULC package. Place it in `lessons/<languageTag>/`, for example `lessons/nb/nb-PRE_A1_U01_L02.zip`. The package name, language directory and JSON metadata must agree.

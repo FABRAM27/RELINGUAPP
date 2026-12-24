@@ -368,3 +368,30 @@ summary:hover { color: var(--accent); }
   .breadcrumbs a { min-height: 40px; }
   .breadcrumbs li + li::before { margin-inline: 7px; }
 }
+
+.export-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+
+.export-heading h1 { margin-block: 0; }
+.export-launch.button { min-inline-size: 0; gap: 8px; }
+.export-launch-icon {
+  display: inline-flex;
+  justify-content: center;
+  align-items: end;
+  inline-size: 15px;
+  block-size: 16px;
+  border-block-end: 1.5px solid currentColor;
+  font-size: 1em;
+  line-height: 1;
+}
+
+.export-launch-status:empty { display: none; }
+.export-launch-status { flex-basis: 100%; color: var(--muted); font-size: .9rem; }
+
+@media (width <= 540px) {
+  .course-actions { gap: 8px; }
+}
