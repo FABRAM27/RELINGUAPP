@@ -1,4 +1,4 @@
-import { element } from './lesson-elements.js'
+import { element, list } from './lesson-elements.js'
 
 const reviewRoles = new Set(['examples', 'practice', 'assessment', 'review'])
 
@@ -125,7 +125,7 @@ function completionCheck(lesson, plan, section) {
 function lessonDetails(lesson, module) {
   const { inventory } = lesson
   const details = element('details', 'lesson-details')
-  const list = element('dl')
+  const counts = element('dl')
   const rows = [
     ['Revision', module.revision],
     ['New canonical words', inventory.words.length],
@@ -139,9 +139,12 @@ function lessonDetails(lesson, module) {
     )
   }
   for (const [label, value] of rows) {
-    list.append(element('dt', '', label), element('dd', '', String(value)))
+    counts.append(element('dt', '', label), element('dd', '', String(value)))
   }
-  details.append(element('summary', '', 'Lesson details'), list)
+  details.append(element('summary', '', 'Lesson details'), counts)
+  if (lesson.limitations?.length) {
+    details.append(element('h2', '', 'Using the lesson materials'), list(lesson.limitations))
+  }
   return details
 }
 

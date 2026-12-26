@@ -164,18 +164,17 @@ function sectionWorkList(destinations, path, sectionId) {
   return list
 }
 
-export function renderReading(lesson, plan, path, assetBase, sectionId) {
+export function createReader(lesson, plan, path, assetBase, sectionId) {
   const context = createLessonContext(lesson, { assetBase })
   const node = element('div', 'reading-content')
   node.id = sectionId
   const session = plan.sessions.find(({ id }) => id === sectionId)
   const section = lesson.sections.find(({ id }) => id === sectionId)
-  const reading = session?.reading ?? plan.sectionReadings.get(sectionId) ?? []
   const targets = new Map()
   const topics = []
   const content = element('div', 'reading-topics')
 
-  for (const id of reading) {
+  function add(id, { heading = 'h2', display, label } = {}) {
     const block = context.blocks.get(id)
     const collection = block?.type === 'inventoryTable' && block.data.collection
     const inventory = session && collection && lesson.sections.find(({ blockIds }) => blockIds.includes(id))
@@ -186,7 +185,9 @@ export function renderReading(lesson, plan, path, assetBase, sectionId) {
     } else {
       const title = block?.title || collections[collection]
       if (title && block.type !== 'disclosure') {
-        entry = readingTopic(title, () => renderBlock(context, id, { showTitle: false, anchor: null }))
+        const original = () => renderBlock(context, id, { showTitle: false, anchor: null })
+        entry = readingTopic(title, () => display ? display(context, block, original) : original(), heading)
+        if (label) entry.firstElementChild.append(element('span', 'topic-action', label))
         if (block.language) entry.firstElementChild.firstElementChild.lang = block.language
         topics.push(entry)
       } else {
@@ -199,28 +200,31 @@ export function renderReading(lesson, plan, path, assetBase, sectionId) {
     content.append(entry)
   }
 
-  if (section?.role === 'newInventory' && context.inventory.reviewed.length) {
-    const reviewed = readingTopic(collections.reviewed, () => renderInventory(context, 'reviewed'))
-    content.append(reviewed)
-    topics.push(reviewed)
-  }
-  if (topics.length > 1) {
-    const controls = element('div', 'reading-controls')
-    controls.append(
-      button('Expand all', () => topics.forEach(details => setTopicOpen(details, true))),
-      button('Collapse all', () => topics.forEach(details => setTopicOpen(details, false))),
-    )
-    node.append(controls)
-  }
-  if (content.childElementCount) node.append(content)
+  function finish() {
+    if (section?.role === 'newInventory' && context.inventory.reviewed.length) {
+      const reviewed = readingTopic(collections.reviewed, () => renderInventory(context, 'reviewed'))
+      content.append(reviewed)
+      topics.push(reviewed)
+    }
+    if (topics.length > 1) {
+      const controls = element('div', 'reading-controls')
+      controls.append(
+        button('Expand all', () => topics.forEach(details => setTopicOpen(details, true))),
+        button('Collapse all', () => topics.forEach(details => setTopicOpen(details, false))),
+      )
+      node.append(controls)
+    }
+    if (content.childElementCount) node.append(content)
 
-  const destinations = session?.destinations ?? plan.sectionDestinations.get(sectionId) ?? []
-  if (session && destinations.length) {
-    const actions = workLinks(destinations, path)
-    actions.classList.add('session-actions')
-    node.append(actions)
-  } else if (destinations.length) {
-    node.append(sectionWorkList(destinations, path, sectionId))
+    const destinations = session?.destinations ?? plan.sectionDestinations.get(sectionId) ?? []
+    if (session && destinations.length) {
+      const actions = workLinks(destinations, path)
+      actions.classList.add('session-actions')
+      node.append(actions)
+    } else if (destinations.length) {
+      node.append(sectionWorkList(destinations, path, sectionId))
+    }
+    return { node, select }
   }
 
   function select(blockId) {
@@ -233,5 +237,5 @@ export function renderReading(lesson, plan, path, assetBase, sectionId) {
     if (!entry.matches('a')) entry.tabIndex = -1
     return entry
   }
-  return { node, select }
+  return { node, content, add, finish }
 }

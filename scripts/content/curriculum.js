@@ -65,7 +65,7 @@ export function compareModules(left, right) {
     || (first.moduleId < second.moduleId ? -1 : Number(first.moduleId > second.moduleId));
 }
 
-export function verifyDependencies(packages) {
+export function verifyDependencies(packages, { requireAll = false } = {}) {
   const byId = new Map(packages.map(item => [item.meta.moduleId, item]));
   const checking = new Set();
   const checked = new Set();
@@ -84,6 +84,7 @@ export function verifyDependencies(packages) {
     }
     for (const dependency of dependencies) {
       const parent = byId.get(dependency);
+      if (requireAll && !parent) throw new Error(`${id}: prerequisite ${dependency} is not materialized`);
       if (parent) visit(parent);
     }
     for (const dependency of dependencies) {

@@ -109,24 +109,24 @@ summary :is(h2, h3, h4) {
 .lesson-table tbody tr:nth-child(even) { background: var(--canvas); }
 .lesson-table td .lesson-note { font-size: .84rem; }
 .lesson-table p { margin-block-end: .45rem; }
-.lesson-block--inventoryTable { container-type: inline-size; }
+:is(.lesson-block--inventoryTable, .lesson-block--table) { container-type: inline-size; }
 .lesson-block--inventoryTable table { min-inline-size: 560px; }
 .lesson-block--inventoryTable th:first-child { inline-size: 23%; }
 .lesson-block--inventoryTable th:nth-child(2) { inline-size: 45%; }
 @container (width < 620px) {
-  .lesson-block--inventoryTable table { display: block; min-inline-size: 0; }
-  .lesson-block--inventoryTable thead {
+  :is(.lesson-block--inventoryTable, .lesson-block--table) table { display: block; min-inline-size: 0; }
+  :is(.lesson-block--inventoryTable, .lesson-block--table) thead {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .lesson-block--inventoryTable :is(tbody, tr, td) { display: block; }
-  .lesson-block--inventoryTable tr + tr { border-block-start: 1px solid var(--line); }
-  .lesson-block--inventoryTable td { padding: .8rem; border: 0; }
-  .lesson-block--inventoryTable td + td { padding-block-start: 0; }
-  .lesson-block--inventoryTable td::before {
+  :is(.lesson-block--inventoryTable, .lesson-block--table) :is(tbody, tr, td) { display: block; }
+  :is(.lesson-block--inventoryTable, .lesson-block--table) tr + tr { border-block-start: 1px solid var(--line); }
+  :is(.lesson-block--inventoryTable, .lesson-block--table) td { padding: .8rem; border: 0; }
+  :is(.lesson-block--inventoryTable, .lesson-block--table) td + td { padding-block-start: 0; }
+  :is(.lesson-block--inventoryTable, .lesson-block--table) td::before {
     content: attr(data-label);
     display: block;
     margin-block-end: .25rem;

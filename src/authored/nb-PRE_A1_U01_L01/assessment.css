@@ -1,0 +1,87 @@
+.nb-check .lesson-block, .nb-check-result {
+  scroll-margin-block: 1rem;
+}
+
+.nb-check-summary h2 {
+  margin-block: 0 .5rem;
+  font-size: 1.15rem;
+  letter-spacing: -.018em;
+}
+
+.nb-check-summary .nb-check-row + h2 {
+  margin-block-start: 1.25rem;
+}
+
+.nb-check-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .8rem;
+  padding: .8rem .45rem;
+  min-block-size: 48px;
+  color: var(--accent-strong);
+  font-weight: 620;
+  text-align: start;
+  border: 0;
+  border-block-start: 1px solid var(--line);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.nb-check-row:is(:hover, :focus-visible) {
+  background: var(--accent-pale);
+}
+
+.nb-check-status {
+  color: var(--muted);
+  font-size: .92rem;
+  font-weight: 480;
+  text-align: end;
+}
+
+.nb-check .lesson-block > .lesson-button {
+  margin-block-start: 1rem;
+}
+
+.nb-check-result {
+  margin: 1rem 0 0;
+  padding: .75rem;
+  border-radius: 8px;
+  color: var(--accent-strong);
+  background: var(--accent-pale);
+  font-weight: 600;
+}
+
+.nb-check .lesson-button, .nb-check .lesson-choice {
+  min-block-size: 44px;
+}
+
+.nb-check .lesson-media audio:not([controls]) {
+  display: none;
+}
+
+.nb-check-transport {
+  display: flex;
+  align-items: center;
+  gap: .5rem 1rem;
+  flex-wrap: wrap;
+  margin-block: .5rem;
+}
+
+@media (width < 680px) {
+  .nb-check-row {
+    grid-template-columns: 1fr auto;
+    gap: .2rem .75rem;
+  }
+
+  .nb-check-status {
+    grid-row: 2;
+    text-align: start;
+  }
+
+  .nb-check-row > :last-child {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+}

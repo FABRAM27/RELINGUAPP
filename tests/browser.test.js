@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { createServer } from 'vite';
+import { browserSetup } from './support/browser.js';
 import {
   appendixB1,
   assessmentFixture,
@@ -13,7 +11,6 @@ import {
   originalLessonPresent,
   publish,
   readInitialPackage,
-  repository,
   revisedLessonFixture,
   secondId,
   technicalLesson,
@@ -21,8 +18,6 @@ import {
   writeFixtureArchive,
 } from './support/content-fixtures.js';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
 const courseRoute = '#/courses/nb';
 const lessonRoute = (moduleId) => `#/courses/nb/modules/${moduleId}`;
 const readingRoute = (moduleId, section) => `${lessonRoute(moduleId)}?section=${section}`;
@@ -35,29 +30,6 @@ const sectionTitles = [
   'Examples and dialogues',
   'Guided practice and review',
 ];
-
-async function browserSetup(t, options) {
-  const server = await createServer({
-    root: repository,
-    configFile: false,
-    cacheDir: join(options.root, 'vite-cache'),
-    publicDir: dirname(options.output),
-    server: { host: '127.0.0.1', port: 0, hmr: false },
-  });
-  t.after(() => server.close());
-  await server.listen();
-  const { port } = server.httpServer.address();
-
-  const installedChromium = '/usr/bin/chromium';
-  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
-    || (!existsSync(chromium.executablePath()) && existsSync(installedChromium) ? installedChromium : undefined);
-  const browser = await chromium.launch({
-    executablePath,
-    args: ['--autoplay-policy=no-user-gesture-required'],
-  });
-  t.after(() => browser.close());
-  return { browser, url: `http://127.0.0.1:${port}/` };
-}
 
 async function visible(locator) {
   await locator.waitFor({ state: 'visible', timeout: 10_000 });
@@ -295,6 +267,10 @@ test('the original authentic lesson works in desktop and mobile Chromium', {
   for (const question of questions) {
     const correct = question.choices.find(({ id }) => id === question.solution.keys[0]);
     const card = completion.getByRole('group', { name: question.prompt.value, exact: true });
+    if (question.resourceIds.length) {
+      await card.getByRole('button', { name: 'Play clip', exact: true }).click();
+      await card.getByRole('button', { name: 'Replay clip', exact: true }).waitFor();
+    }
     await card.getByRole('radio', { name: correct.label.value, exact: true }).check();
   }
   assert.equal(await completion.locator('.lesson-model').count(), 0);

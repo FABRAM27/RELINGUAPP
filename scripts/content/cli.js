@@ -10,6 +10,9 @@ try {
     const limits = process.env.RELINGUAPP_CONTENT_LIMITS;
     catalogue = await buildContent({
       publish: command !== 'validate',
+      onSource({ id, revision, hash, registered }) {
+        console.log(`  Validated ${id} revision ${revision} (${registered ? 'registered' : 'source only'}) ${hash}`);
+      },
       accept: command === 'accept',
       limits: limits ? JSON.parse(limits) : undefined,
     });
@@ -17,7 +20,7 @@ try {
     throw new Error('Usage: node scripts/content/cli.js validate|build|accept|verify [generated content directory]');
   }
   const modules = catalogueModules(catalogue);
-  console.log(`${command}: ${modules.length} module(s), release ${catalogue.releaseId}`);
+  console.log(`${command}: ${modules.length} materialized module(s), release ${catalogue.releaseId}`);
   for (const item of modules) {
     console.log(`  ${item.id} revision ${item.revision}, ${item.wordCount} words, ${item.expressionCount} expressions`);
   }

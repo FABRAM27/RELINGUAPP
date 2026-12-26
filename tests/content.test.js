@@ -9,7 +9,7 @@ import { readModuleJson } from '../scripts/content/encoding.js';
 import { buildContent, verifyContent } from '../scripts/content/index.js';
 import { discoverPackages, loadPackage } from '../scripts/content/source.js';
 import {
-  initialId, technicalLesson, temporaryPublication, writeFixtureArchive,
+  initialId, registerFixture, technicalLesson, temporaryPublication, writeFixtureArchive,
 } from './support/content-fixtures.js';
 
 test('strict educational JSON rejects ambiguous, malformed and lossy input', () => {
@@ -136,10 +136,12 @@ test('validation rejects modules with invalid status, metadata, references and c
 
 test('verification detects generated catalogue metadata inconsistent with normalized content', async t => {
   const options = await temporaryPublication(t);
-  const catalogue = await buildContent(options);
-  await verifyContent(options.output);
+  const { module, files } = await technicalLesson();
+  const registrations = [registerFixture(module, files)];
+  const catalogue = await buildContent({ ...options, registrations });
+  await verifyContent(options.output, registrations);
   const entry = catalogue.languages[0].levels[0].units[0].modules[0];
   entry.wordCount += 1;
   await writeFile(join(options.output, 'catalogue.json'), JSON.stringify(catalogue));
-  await assert.rejects(verifyContent(options.output), /metadata or hierarchy differs/);
+  await assert.rejects(verifyContent(options.output, registrations), /metadata or hierarchy differs/);
 });

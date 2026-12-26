@@ -4,6 +4,7 @@ import {
 import { dirname, join, resolve, sep } from 'node:path';
 import { catalogueModules, createCatalogue, releaseHash, summarizeModule } from './catalogue.js';
 import { canonicalJson, moduleHash } from './encoding.js';
+import { checkBinding, checkSelection, registrationIndex } from './eligibility.js';
 
 const digestPattern = /^[0-9a-f]{64}$/;
 const localIdPattern = /^[A-Za-z0-9_-]+$/;
@@ -90,15 +91,33 @@ function verifyIndex(catalogue) {
   return modules;
 }
 
-async function verifyRelease(root, catalogue) {
+// The static build copies a whole directory. Refuse extra files and folders,
+// including old release trees that cleanup may have failed to prune.
+async function verifyInventory(root, allowed) {
+  for (const path of allowed) {
+    const parent = dirname(path);
+    if (parent !== root) allowed.add(parent);
+  }
+  for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
+    const path = join(entry.parentPath, entry.name);
+    if (!allowed.has(path) || (!entry.isFile() && !entry.isDirectory())) {
+      throw new Error(`Unexpected file or directory in generated content: ${path}`);
+    }
+  }
+}
+
+async function verifyRelease(root, catalogue, bindings) {
   const packages = [];
+  const allowed = new Set();
   for (const item of verifyIndex(catalogue)) {
     const { id, modulePath, assetBase, hash } = item;
     const base = `releases/${catalogue.releaseId}/${id}/`;
     if (!localIdPattern.test(id) || assetBase !== base || modulePath !== `${base}${id}.json`) {
       throw new Error(`Invalid catalogue paths for ${id}`);
     }
-    const moduleBytes = await readFile(inside(root, modulePath));
+    const path = inside(root, modulePath);
+    allowed.add(path);
+    const moduleBytes = await readFile(path);
     const module = JSON.parse(moduleBytes);
     if (module.meta.moduleId !== id || module.meta.revision !== item.revision) {
       throw new Error(`Catalogue metadata does not agree with normalized module ${id}`);
@@ -107,20 +126,31 @@ async function verifyRelease(root, catalogue) {
     for (const resource of module.resources) {
       if (resource.delivery !== 'companion') continue;
       const asset = inside(inside(root, assetBase), resource.path);
+      allowed.add(asset);
       resources.set(resource.path, await readFile(asset));
     }
     if (moduleHash(moduleBytes, resources) !== hash) throw new Error(`Publication integrity check failed for ${id}`);
+    if (bindings) await checkBinding(bindings, module, hash);
     packages.push(summarizeModule(module, hash));
   }
+  const release = resolve(root, 'releases', catalogue.releaseId);
+  if (bindings) {
+    checkSelection(bindings, packages);
+    allowed.add(resolve(root, 'catalogue.json'));
+    allowed.add(release);
+  }
+  // During activation another release may still be serving learners. The
+  // completed publication and the static build must contain only this one.
+  await verifyInventory(bindings ? resolve(root) : release, allowed);
   if (canonicalJson(createCatalogue(packages)) !== canonicalJson(catalogue)) {
     throw new Error('Generated catalogue metadata or hierarchy differs from the normalized modules');
   }
 }
 
-export async function verifyContent(output) {
+export async function verifyContent(output, registrations) {
   const catalogue = await readOptionalJson(join(output, 'catalogue.json'));
   if (!catalogue) throw new Error(`Generated catalogue not found in ${output}`);
-  await verifyRelease(output, catalogue);
+  await verifyRelease(output, catalogue, registrationIndex(registrations));
   return catalogue;
 }
 

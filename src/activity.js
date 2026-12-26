@@ -110,7 +110,8 @@ function freeResponse(container, question, activity) {
   const attempt = element("input");
   attempt.type = "checkbox";
   const confirmation = element("label", "lesson-choice");
-  confirmation.append(attempt, "I attempted this task");
+  confirmation.append(attempt, activity.policy.reveal === "afterSubmission"
+    ? "I attempted this task with an observer" : "I attempted this task");
   container.append(confirmation, note("Use the supplied rubric with an observer. This app records no performance assessment."));
   return () => attempt.checked ? response.value : null;
 }
@@ -148,8 +149,12 @@ function answerView(context, activity, question, response) {
   if (question.alternatives.length) {
     result.append(note("Other models"), list(question.alternatives, (value) => tagged(value)));
   }
+  if (!automatic && !question.feedback.revisit.includes(question.feedback.success)) {
+    result.append(element("strong", "", "What to look for"), element("p", "", question.feedback.success));
+  }
+  // After release, unassessed items still need the delayed transcript or remediation.
   const feedback = automatic && correct ? question.feedback.success : question.feedback.revisit;
-  if (assessed) result.append(element("p", "", feedback));
+  result.append(element("p", "", feedback));
   if (question.feedback.variation) result.append(note(question.feedback.variation));
   if (automatic && Array.isArray(response)) {
     for (const choice of question.choices) {
@@ -173,12 +178,42 @@ function answerView(context, activity, question, response) {
   return result;
 }
 
+// A practice attempt can open the delayed transcript without earning listening points.
+function listeningPractice(controls, stimuli, read) {
+  let unheard = stimuli.length;
+  const guidance = note("Play the clip first. A response without audio stays unassessed.");
+  controls.before(guidance);
+  for (const figure of stimuli) {
+    figure.querySelector("audio")?.addEventListener("ended", () => {
+      if (--unheard === 0) guidance.remove();
+    }, { once: true });
+  }
+  return () => {
+    const value = read();
+    return value !== null && unheard ? UNASSESSED : value;
+  };
+}
+
+function withUnassessedOption(controls, observable, read) {
+  const missing = element("input");
+  missing.type = "checkbox";
+  const label = element("label", "lesson-choice");
+  label.append(missing, observable ? "No observable evidence available" : "Mark this stimulus unassessed");
+  // Keep rehearsal notes, but never select a response and missing evidence together.
+  const choices = controls.querySelectorAll("input[type=radio], input[type=checkbox]");
+  missing.addEventListener("change", () => {
+    if (missing.checked) for (const choice of choices) choice.checked = false;
+  });
+  for (const choice of choices) choice.addEventListener("change", () => { missing.checked = false; });
+  controls.append(label);
+  return () => missing.checked ? UNASSESSED : read();
+}
+
 function questionView(question, activity, context, onFeedback) {
   const item = element("fieldset", "lesson-question");
-  item.append(tagged(question.prompt, "legend"), note(question.action));
-  for (const id of question.resourceIds) {
-    item.append(media(context, id, { concealed: true }));
-  }
+  item.dataset.questionId = question.id;
+  const stimuli = question.resourceIds.map((id) => media(context, id, { concealed: true }));
+  item.append(tagged(question.prompt, "legend"), note(question.action), ...stimuli);
   if (question.hints.length) {
     const hints = element("details", "lesson-access");
     hints.append(element("summary", "", "Hints"), list(question.hints, (value) => value, true));
@@ -194,15 +229,15 @@ function questionView(question, activity, context, onFeedback) {
   } else {
     read = freeResponse(controls, question, activity);
   }
+  const onReveal = context.assessmentView?.prepareQuestion(question, controls, stimuli);
+  if (activity.policy.reveal === "afterAttempt" && activity.evaluation === "automatic") {
+    const listening = stimuli.filter((_, index) =>
+      context.resources.get(question.resourceIds[index])?.type === "listeningPassage");
+    if (listening.length) read = listeningPractice(controls, listening, read);
+  }
   if (activity.policy.reveal === "afterSubmission" &&
       (activity.requiresObservation || (activity.evaluation === "automatic" && question.resourceIds.length))) {
-    const response = read;
-    const missing = element("input");
-    missing.type = "checkbox";
-    const label = element("label", "lesson-choice");
-    label.append(missing, activity.requiresObservation ? "No observable evidence available" : "Mark this stimulus unassessed");
-    controls.append(label);
-    read = () => missing.checked ? UNASSESSED : response();
+    read = withUnassessedOption(controls, activity.requiresObservation, read);
   }
   const result = element("div", "lesson-question-result");
   result.setAttribute("aria-live", "polite");
@@ -215,6 +250,7 @@ function questionView(question, activity, context, onFeedback) {
     attempts += 1;
     const final = attempts >= limit;
     const revealAnswer = reveal !== "afterFinalAttempt" || final;
+    if (revealAnswer) onReveal?.();
     result.replaceChildren(revealAnswer
       ? answerView(context, activity, question, response)
       : note(`Attempt recorded · ${limit - attempts} left`));
@@ -238,10 +274,22 @@ function questionView(question, activity, context, onFeedback) {
   return { item, read, commit };
 }
 
+function submissionProfile(activity, responses) {
+  const exact = activity.evaluation === "automatic" && activity.policy.scoring === "exact";
+  const observed = activity.questions.filter((_, index) => responses[index] !== UNASSESSED);
+  const unassessed = activity.questions.length - observed.length;
+  if (!exact) return { unassessed };
+  const correct = activity.questions.filter((question, index) =>
+    responses[index] !== UNASSESSED && matchesSolution(responses[index], question.solution));
+  const points = (questions) => questions.reduce((sum, question) => sum + question.points, 0);
+  return { unassessed, observed, correct, score: points(correct), maximum: points(observed) };
+}
+
 export function renderActivity(context, id) {
   const activity = context.activities.get(id);
   if (!activity) return note("This activity is unavailable.");
   const node = element("div", "lesson-activity");
+  node.dataset.activityId = id;
   node.append(element("p", "", activity.instructions));
   const questionResources = new Set(activity.questions.flatMap((question) =>
     [...question.resourceIds, ...(question.modelResourceIds ?? [])]));
@@ -271,25 +319,24 @@ export function renderActivity(context, id) {
       const responses = questions.map(({ read }) => read());
       if (responses.includes(null)) {
         status.textContent = "Complete each response before submitting.";
-        questions[responses.indexOf(null)].item.querySelector("input, textarea, select")?.focus();
+        questions[responses.indexOf(null)].item.querySelector("button:enabled, input:enabled, textarea:enabled, select:enabled")?.focus();
         return;
       }
       const finalized = questions.map(({ commit }, index) => commit(responses[index]));
       submit.disabled = finalized.every(Boolean);
-      if (activity.evaluation === "automatic" && activity.policy.scoring === "exact") {
-        const observed = activity.questions.filter((_, index) => responses[index] !== UNASSESSED);
-        const score = activity.questions.reduce((total, question, index) =>
-          total + (responses[index] !== UNASSESSED && matchesSolution(responses[index], question.solution)
-            ? question.points : 0), 0);
-        const maximum = observed.reduce((total, { points }) => total + points, 0);
-        const unassessed = activity.questions.length - observed.length;
+      const profile = submissionProfile(activity, responses);
+      const { observed, score, maximum, unassessed } = profile;
+      if (observed) {
         if (!observed.length) status.textContent = "No responses assessed.";
         else if (unassessed) status.textContent = `Observed score ${score}/${maximum} · ${unassessed} unassessed`;
         else status.textContent = `Score ${score}/${maximum}`;
       } else {
-        status.textContent = "Responses submitted. Review the models and rubrics above.";
+        status.textContent = unassessed
+          ? "Submitted with unassessed evidence. Review the models and rubrics above."
+          : "Responses submitted. Review the models and rubrics above.";
       }
       complete();
+      context.assessmentView?.onSubmitted(activity, profile);
     });
     node.append(submit, status);
   }

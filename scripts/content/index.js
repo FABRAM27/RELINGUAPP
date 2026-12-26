@@ -1,6 +1,7 @@
 import { mkdir, rm, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createCatalogue, catalogueModules, summarizeModule } from './catalogue.js';
+import { checkBinding, checkSelection, registrationIndex } from './eligibility.js';
+import { createCatalogue, summarizeModule } from './catalogue.js';
 import { verifyDependencies } from './curriculum.js';
 import { addAccepted, createStage, publishContent, readAccepted, stageModule, writeLedger } from './publication.js';
 import { discoverPackages } from './source.js';
@@ -17,6 +18,8 @@ export async function buildContent({
   publish = true,
   accept = false,
   checkCurriculum = true,
+  registrations,
+  onSource,
   limits,
 } = {}) {
   if (accept && !publish) throw new Error('A release must be published locally before it can be accepted');
@@ -37,7 +40,10 @@ export async function buildContent({
   try {
     const candidates = await discoverPackages(lessonsRoot);
     const validate = createValidator(schemaRoot, { limits, checkCurriculum });
+    const bindings = registrationIndex(registrations);
+    const accepted = await readAccepted([repositoryLedger, process.env.RELINGUAPP_LEDGER, localLedger], output);
     const packages = [];
+    const selected = [];
     const stems = new Set();
     if (publish) stage = await createStage(cache);
     for (const candidate of candidates) {
@@ -46,13 +52,21 @@ export async function buildContent({
       }
       stems.add(candidate.stem);
       const item = await validate(candidate);
+      const summary = { ...summarizeModule(item.module, item.hash), source: item.source };
+      const { moduleId: id, revision } = summary.meta;
+      // The ledger remembers every validated source, including pending ones.
+      const edition = { id, revision, hash: item.hash };
+      onSource?.({ ...edition, registered: bindings.has(id) });
+      addAccepted(accepted, edition);
+      packages.push(summary);
+      if (!bindings.has(id)) continue;
+      await checkBinding(bindings, item.module, item.hash);
       if (stage) await stageModule(stage, item);
-      packages.push({ ...summarizeModule(item.module, item.hash), source: item.source });
+      selected.push(summary);
     }
     verifyDependencies(packages);
-    const catalogue = createCatalogue(packages);
-    const accepted = await readAccepted([repositoryLedger, process.env.RELINGUAPP_LEDGER, localLedger], output);
-    for (const entry of catalogueModules(catalogue)) addAccepted(accepted, entry);
+    checkSelection(bindings, selected);
+    const catalogue = createCatalogue(selected);
     if (publish) {
       await publishContent(output, catalogue, stage);
       await writeLedger(localLedger, accepted);

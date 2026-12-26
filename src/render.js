@@ -20,7 +20,7 @@ function table(headers, rows, title) {
     const record = body.insertRow();
     for (const [index, cell] of row.entries()) {
       const field = record.insertCell();
-      if (typeof headers[index] === "string") field.dataset.label = headers[index];
+      field.dataset.label = header.cells[index].textContent;
       field.append(cell);
     }
   }

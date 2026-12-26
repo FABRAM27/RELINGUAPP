@@ -16,7 +16,7 @@ function assessmentConditions(module) {
   return section;
 }
 
-export function renderWork(module, destination, { assetBase } = {}) {
+export function renderWork(module, destination, { assetBase, assessmentView } = {}) {
   const node = element("div", "lesson-work");
   const context = createLessonContext(module, { assetBase });
   context.expandedWork = true;
@@ -41,6 +41,7 @@ export function renderWork(module, destination, { assetBase } = {}) {
   released.setAttribute("role", "status");
   const isAssessment = destination.kind === "assessment";
   if (isAssessment) {
+    context.assessmentView = assessmentView;
     context.onActivityComplete = (activityId) => {
       if (state.completed.has(activityId)) return;
       state.completed.add(activityId);
@@ -59,6 +60,7 @@ export function renderWork(module, destination, { assetBase } = {}) {
     });
     if (shown.has(entry.blockId) && block.id) block.id = `${entry.blockId}-retry`;
     shown.add(entry.blockId);
+    context.assessmentView?.onBlock(entry, block);
     marker.replaceWith(block);
   }
 

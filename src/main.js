@@ -2,12 +2,15 @@ import './fonts.css'
 import './styles.css'
 import './lesson.css'
 import './lesson-nav.css'
+import './authored/nb-PRE_A1_U01_L01/explore.css'
+import './authored/nb-PRE_A1_U01_L01/encounter.css'
+import './authored/nb-PRE_A1_U01_L01/assessment.css'
 import { element } from './lesson-elements.js'
 import { planLesson } from './learning.js'
-import { directWork, renderPracticeList, renderReading, renderVocabulary, workLabels } from './study.js'
+import { directWork, renderPracticeList, renderVocabulary, workLabels } from './study.js'
 import { renderLessonMenu, sectionLabel, sessionLabel } from './lesson-menu.js'
 import { lessonResume, restoreResume } from './resume.js'
-import { renderWork } from './work.js'
+import { registrations } from './registry.js'
 
 const LEVEL_NAMES = { PRE_A1: 'Pre-A1', A1: 'A1', A2: 'A2', B1: 'B1', B2: 'B2', C1: 'C1' }
 const MODULE_NAMES = {
@@ -114,6 +117,28 @@ function contentUrl(path) {
   return url
 }
 
+function implementationFor(entry) {
+  return registrations.find(pin => pin.id === entry.id && pin.revision === entry.revision &&
+    pin.hash === entry.hash)?.implementation
+}
+
+// During a rollout the browser can receive a cached catalogue from an older
+// release. Apply the same edition pins before creating any course or export UI.
+function availableCourses(data) {
+  const languages = []
+  for (const language of data.languages) {
+    const levels = []
+    for (const level of language.levels) {
+      const units = level.units.map(unit => ({ ...unit, modules: unit.modules.filter(implementationFor) }))
+        .filter(unit => unit.modules.length)
+      const modules = level.modules.filter(implementationFor)
+      if (units.length || modules.length) levels.push({ ...level, units, modules })
+    }
+    if (levels.length) languages.push({ ...language, levels })
+  }
+  return { ...data, languages }
+}
+
 function loadCatalogue() {
   if (catalogue) return Promise.resolve(catalogue)
   catalogueRequest ??= getJson(catalogueUrl, { cache: 'no-cache' })
@@ -121,7 +146,7 @@ function loadCatalogue() {
       if (data.formatVersion !== 1 || !Array.isArray(data.languages)) {
         throw new Error('Unsupported catalogue format')
       }
-      catalogue = data
+      catalogue = availableCourses(data)
       return catalogue
     })
     .finally(() => {
@@ -147,6 +172,7 @@ async function fetchModule(entry, options) {
       !Array.isArray(data.sections) || !data.sections.length) {
     throw new Error('The published module does not match the catalogue')
   }
+  if (await implementationFor(entry).validate(data) === false) throw new Error('Unsupported lesson edition')
   return data
 }
 
@@ -494,7 +520,7 @@ function workPage(language, module, active, destination, route) {
   const header = pageHeading(title, subtitle, 'reader-heading')
   header.prepend(element('p', 'module-kicker', module.title))
   view.append(lessonTrail(language, module, path, title), header)
-  if (!work.has(destination.id)) work.set(destination.id, renderWork(lesson, destination, { assetBase }))
+  if (!work.has(destination.id)) work.set(destination.id, active.implementation.renderWork(lesson, destination, { assetBase }))
   const body = work.get(destination.id)
   view.append(body)
   const nav = session && adjacentPages(plan.sessions, session.id, path)
@@ -509,7 +535,7 @@ function showLesson(language, entry, entries, lesson, route) {
   const { module, level } = entry
   if (activeLesson?.lesson !== lesson) {
     activeLesson = {
-      lesson, modulePath: module.modulePath, plan: planLesson(lesson),
+      lesson, implementation: implementationFor(module), modulePath: module.modulePath, plan: planLesson(lesson),
       readings: new Map(), work: new Map(), resume: lessonResume(language.id, lesson),
       assetBase: contentUrl(module.assetBase).href,
       path: (section, params) => lessonPath(language, module, section, params),
@@ -538,7 +564,7 @@ function showLesson(language, entry, entries, lesson, route) {
       const readingTitle = label ? `Session ${label.number} · ${label.title}` : identity.title
       const header = pageHeading(readingTitle, label?.duration, 'reader-heading')
       header.prepend(element('p', 'module-kicker', session ? module.title : `${moduleName(module)} · ${module.title}`))
-      const reading = renderReading(lesson, plan, path, assetBase, identity.id)
+      const reading = activeLesson.implementation.renderReading(lesson, plan, path, assetBase, identity.id)
       view.append(lessonTrail(language, module, path, identity.title), header, reading.node)
       const nav = adjacentPages(session ? plan.sessions : lesson.sections, identity.id, path)
       if (nav) view.append(nav)
@@ -726,6 +752,18 @@ function matchesParent(previousHash, targetHash) {
     previous.languageId === target.languageId && previous.moduleId === target.moduleId &&
     previous.sectionId === target.sectionId && previous.work === target.work
 }
+
+// Stop a sound when its topic is closed, or when another model starts.
+main.addEventListener('toggle', ({ target }) => {
+  if (target.matches('details:not([open])')) {
+    target.querySelectorAll('audio, video').forEach(player => player.pause())
+  }
+}, true)
+main.addEventListener('play', ({ target }) => {
+  main.querySelectorAll('audio, video').forEach(player => {
+    if (player !== target && !player.paused) player.pause()
+  })
+}, true)
 
 document.querySelector('.skip-link').addEventListener('click', (event) => {
   event.preventDefault()

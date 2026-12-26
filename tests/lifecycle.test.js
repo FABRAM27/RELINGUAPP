@@ -31,7 +31,7 @@ function moduleEntry(catalogue, id) {
   return entries[0];
 }
 
-test('the original authentic package publishes through the generic pipeline', {
+test('the original authentic package publishes through the registered implementation', {
   skip: !originalPresent && 'The original lesson revision is absent from the checkout.',
 }, async (t) => {
   const options = await temporaryPublication(t, { authentic: true });

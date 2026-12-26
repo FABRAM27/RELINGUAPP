@@ -415,3 +415,6 @@
 .collection-list > .lesson-topic > .lesson-note {
   padding-inline: 12px;
 }
+
+.lesson-details h2 { font-size: 1rem; margin-block: 1rem .5rem; }
+.lesson-details .lesson-list li + li { margin-block-start: .5rem; }

@@ -8,7 +8,10 @@ import { after, before } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import yazl from 'yazl';
 import { buildContent } from '../../scripts/content/index.js';
-import { loadPackage } from '../../scripts/content/source.js';
+import { discoverPackages, loadPackage } from '../../scripts/content/source.js';
+import { canonicalJson, moduleHash } from '../../scripts/content/encoding.js';
+import { registrations as authoredLessons } from '../../src/registry.js';
+import * as implementation from './fixture-implementation.js';
 
 const inheritedLedger = process.env.RELINGUAPP_LEDGER;
 if (inheritedLedger !== undefined) {
@@ -47,11 +50,14 @@ export async function temporaryPublication(t, { authentic = false } = {}) {
     lessonsRoot: join(root, 'lessons'),
     output: join(root, 'public/content'),
     schemaRoot,
-    checkCurriculum: false,
+    checkCurriculum: authentic,
+    fixtureRegistry: !authentic,
   };
   await mkdir(join(options.lessonsRoot, 'nb'), { recursive: true });
   const initialPath = join(options.lessonsRoot, 'nb', `${initialId}.zip`);
   if (authentic) {
+    // Keep this single-lesson fixture independent of future registrations.
+    options.registrations = authoredLessons.filter(({ id }) => id === initialId);
     await cp(initialArchive, initialPath);
   } else {
     const { module, files } = await technicalLesson();
@@ -298,8 +304,23 @@ export async function writeExtractedFixture(parent, module, files) {
   await writeFile(join(root, `${module.meta.moduleId}.json`), JSON.stringify(module));
 }
 
+export function registerFixture(module, files = new Map()) {
+  implementation.validate(module);
+  const { moduleId: id, revision } = module.meta;
+  const hash = moduleHash(canonicalJson(module), files);
+  return { id, revision, hash, implementation };
+}
+
+// Legacy source lifecycle tests exercise all their synthetic marker packages.
+// Real lesson tests always use the version-controlled registry.
 export async function publish(options) {
-  return buildContent(options);
+  if (!options.fixtureRegistry || options.registrations) return buildContent(options);
+  const registrations = [];
+  for (const source of await discoverPackages(options.lessonsRoot)) {
+    const { moduleBytes, files } = await loadPackage(source);
+    registrations.push(registerFixture(JSON.parse(moduleBytes), files));
+  }
+  return buildContent({ ...options, registrations });
 }
 
 export async function currentCatalogue(options) {

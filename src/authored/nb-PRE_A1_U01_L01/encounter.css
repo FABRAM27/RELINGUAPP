@@ -1,0 +1,71 @@
+.encounter .encounter-phase {
+  margin: 0;
+  padding-block: 20px 6px;
+  font-size: .84rem;
+  color: var(--accent);
+  font-weight: 650;
+  letter-spacing: .025em;
+}
+
+.encounter-phase + :is(.lesson-topic, .inventory-link) { border-block-start: 0; }
+.encounter .inventory-link { padding-inline: 0; }
+.encounter .topic-action {
+  flex-shrink: 0;
+  padding: .25rem .5rem;
+  border-radius: 6px;
+  font-size: .78rem;
+  color: var(--accent-strong);
+  background: var(--accent-pale);
+  line-height: 1.35;
+  text-align: center;
+}
+
+.encounter .lesson-prose { max-inline-size: 70ch; }
+.encounter .lesson-prose [lang="nb"] { font-weight: 650; color: var(--accent-strong); }
+.encounter .lesson-prose p + p { margin-block-start: 1em; }
+.encounter .lesson-media-grid .lesson-media figcaption { font-weight: 600; color: var(--ink); }
+.encounter .lesson-media-grid audio { block-size: 44px; }
+.encounter .lesson-media-grid .lesson-access summary { min-block-size: 44px; }
+
+.nb-rehearsal .nb-turn-header, .nb-rehearsal .nb-turn-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nb-rehearsal .nb-turn-header + p { margin-block-start: -8px; }
+.nb-rehearsal .nb-scene { display: grid; gap: 12px; min-inline-size: 0; }
+.nb-rehearsal .nb-scene .nb-model { text-align: start; min-inline-size: 0; }
+.nb-rehearsal .nb-speaker { font-size: .9rem; font-weight: 650; }
+.nb-rehearsal .nb-response { margin-inline-start: min(7%, 48px); }
+.nb-rehearsal .lesson-response { font-size: 1rem; font-weight: 500; }
+.nb-rehearsal .lesson-response-field { font-size: 1rem; margin-block: 6px; resize: vertical; }
+.nb-rehearsal .nb-response .nb-line { border-inline-start: 3px solid var(--accent); border-radius: 0; padding-block: 0; }
+.nb-rehearsal .nb-translation > summary, .nb-rehearsal .nb-alternate > summary { font-size: .9rem; color: var(--accent); }
+.nb-rehearsal .nb-turn-controls .lesson-button:nth-child(2),
+.nb-rehearsal .nb-response > .lesson-button { background: var(--accent); color: white; }
+.nb-rehearsal .nb-turn-controls .lesson-button:nth-child(2):hover,
+.nb-rehearsal .nb-response > .lesson-button:hover { background: var(--accent-strong); }
+
+@container (width < 25rem) {
+  .nb-rehearsal .nb-turn-controls .lesson-button { flex: 1 0 auto; }
+  .nb-rehearsal .nb-response { margin-inline-start: 0; }
+}
+
+@media (width <= 480px) {
+  .encounter .reading-topic > summary { gap: 8px; padding-inline: 4px; }
+  .encounter .topic-action { max-inline-size: 5.8rem; }
+  .encounter .lesson-diagram-edge { display: grid; grid-template-columns: auto 1fr auto; text-align: center; }
+  .encounter .lesson-diagram-node { padding: .3rem; }
+}
+
+@media (width < 20rem) {
+  .encounter .reading-topic > summary { position: static; }
+  .encounter .topic-action { display: none; }
+  .encounter .lesson-diagram-edge { grid-template-columns: auto; }
+}
+
+.encounter .lesson-block--examples > .lesson-button { min-block-size: 44px; margin-block-end: 10px; }
+.encounter .nb-models > summary { color: var(--accent); }
